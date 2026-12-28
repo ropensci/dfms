@@ -83,6 +83,8 @@ EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_in
   C_new[1:nm, sr] = solve.default(dnkron, unattrib(nom)) # ainv() -> slower...
 
   # Now updating the quarterly observation matrix C
+  # Note: as in BM14 (EM_DFM_SS_restrMQ.m), the aggregated error w' E[e_t Z_t'] is not subtracted from nom. Since R = 0 for
+  # quarterly series, x = C Z + w'e holds exactly in the smoothed states, so subtracting it would return the old C (no update).
   for (i in (nm+1):n) {
       denom = numeric(rC^2)
       nom = numeric(rC)

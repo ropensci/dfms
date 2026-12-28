@@ -125,12 +125,13 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
   A <- Q <- matrix(0, rpC5nq, rpC5nq)
   A[1:r, 1:rp] <- t(var$A) # var$A is rp x r matrix
   A[(r+1L):rpC, 1:(rpC-r)] <- diag(rpC-r)
-  A[(rpC+nq+1L):rpC5nq, (rpC+nq+1L):rpC5nq] <- diag(4*nq)
+  A[(rpC+nq+1L):rpC5nq, (rpC+1L):(rpC+4L*nq)] <- diag(4*nq) # Shifts quarterly errors: e_{t-1}, ..., e_{t-4} take the value of the previous lag
 
   Q[1:r, 1:r] <- switch(rQi + 1L, diag(r), diag(fvar(var$res)), cov(var$res))
+  # Residuals are aggregated errors, so divide by 19 = 1^2 + 2^2 + 3^2 + 2^2 + 1^2 to get the variance of e_t
   Q[(rpC+1):(rpC+nq), (rpC+1):(rpC+nq)] <- if(rRi == 2L)
-      cov(res[, -seq_len(nm), drop = FALSE], use = "pairwise.complete.obs") else if(rRi == 1L)
-      diag(fvar(res[, -seq_len(nm), drop = FALSE], na.rm = TRUE), nrow = nq) else diag(nq)
+      cov(res[, -seq_len(nm), drop = FALSE], use = "pairwise.complete.obs") / 19 else if(rRi == 1L)
+      diag(fvar(res[, -seq_len(nm), drop = FALSE], na.rm = TRUE), nrow = nq) / 19 else diag(nq)
   diag(Q)[diag(Q) == 0] <- 1e-6 # Prevent singularity in Kalman Filter
 
 
@@ -140,9 +141,7 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
   # A_sparse <- as(A, "sparseMatrix")
   # M_sparse <- diag(rpC5nq^2) - kronecker(A_sparse, A_sparse) + 1e-6
   # P_0 <- solve(M_sparse) %*% unattrib(Q)
-  M <- diag(rpC5nq^2) - kronecker(A, A)
-  diag(M) <- diag(M) + 1e-4 # Ensure matrix is non-singular
-  P_0 <- ainv(M) %*% unattrib(Q)
+  P_0 <- ainv(diag(rpC5nq^2) - kronecker(A, A)) %*% unattrib(Q)
   dim(P_0) <- c(rpC5nq, rpC5nq)
 
   return(list(A = A, C = C, Q = Q, R = R, F_0 = F_0, P_0 = P_0))

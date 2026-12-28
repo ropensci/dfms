@@ -1,3 +1,7 @@
+# dfms (development version)
+
+* Fixed mixed-frequency estimation without AR(1) errors (`quarterly.vars` with `idio.ar1 = FALSE`): the lagged quarterly error states did not shift in the transition matrix, so the (1, 2, 3, 2, 1) aggregation of quarterly errors was not applied and their variance was strongly overestimated. The initial quarterly error variance is now also divided by 19, as in the original code of Banbura and Modugno (2014). Estimates from such models will change. Thanks @charlescoverdale for reporting (#111).
+
 # dfms 1.0.1
 
 * New function `convert()` to export `dfm` objects to `dlm` or `KFAS` state-space formats, enabling their forecasting, smoothing, and prediction-interval functionality. Thanks @kletts (#106).
