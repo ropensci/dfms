@@ -87,6 +87,32 @@ ftailrev <- function(x, p) {n <- dim(x)[1L]; x[n:(n-p+1L),, drop = FALSE]}
   return(list(Y = Y, X = X, A = A, res = Y - X %*% A))
 }
 
+#' Loadings for the Two-Step Estimator
+#'
+#' Series-wise OLS of the data on the smoothed factors using observed values only. Quarterly series are
+#' regressed on the (1, 2, 3, 2, 1) weighted sum of current and lagged factors.
+#' @param X data matrix with missing values.
+#' @param X_imp imputed version of \code{X}, used if a series has too few observations.
+#' @param Fa matrix of factor estimates.
+#' @param qind indices of quarterly series, or \code{NULL}.
+#' @return A list with the r x n matrix of loadings \code{beta} and the matrix of residuals \code{res}.
+#' @noRd
+two_step_loadings <- function(X, X_imp, Fa, qind = NULL) {
+  beta <- ainv(crossprod(Fa)) %*% crossprod(Fa, X_imp)
+  if(length(qind)) Fq <- matrix(filter(Fa, c(1, 2, 3, 2, 1), sides = 1L), ncol = ncol(Fa)) # First 4 rows are NA
+  res <- X - Fa %*% beta
+  for (i in union(which(colSums(is.na(X)) > 0), qind)) {
+    Fi <- if(i %in% qind) Fq else Fa
+    obs <- !is.na(X[, i]) & !is.na(Fi[, 1L])
+    x <- if(sum(obs) > ncol(Fa)) X[, i] else X_imp[, i]
+    if(sum(obs) <= ncol(Fa)) obs <- !is.na(Fi[, 1L])
+    Fo <- Fi[obs, , drop = FALSE]
+    beta[, i] <- ainv(crossprod(Fo)) %*% crossprod(Fo, x[obs])
+    res[, i] <- X[, i] - Fi %*% beta[, i]
+  }
+  list(beta = beta, res = res)
+}
+
 # ginv <- MASS::ginv # use apinv
 
 
