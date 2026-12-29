@@ -27,5 +27,19 @@ test_that("MQ model aggregates quarterly errors and recovers their variance", {
   # Quarterly loadings need to be updated by EM, without material decreases in the likelihood
   init <- DFM(X, r = 1, p = 1, quarterly.vars = qv, em.method = "none")
   expect_true(all(abs(mod$C[qv, 1] - init$ss_full$C[5:6, 1]) > 1e-6))
-  expect_true(all(diff(mod$loglik) > -1e-3))
+  expect_true(all(diff(mod$loglik) > -1e-8))
+})
+
+test_that("EM likelihood of the MQ model does not decrease in short samples", {
+  for (seed in 1:5) {
+    set.seed(seed)
+    X <- sim_MQ(TT = 60)
+    for (r in 1:2) {
+      # A tight tolerance keeps EM running, so the maximum number of iterations may be reached
+      mod <- suppressWarnings(suppressMessages(
+        DFM(X, r = r, p = 1, quarterly.vars = c("q1", "q2"), tol = 1e-12, max.iter = 150)
+      ))
+      expect_gt(min(diff(mod$loglik)), -1e-8)
+    }
+  }
 })
