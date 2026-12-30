@@ -505,6 +505,7 @@ DFM <- function(X, r, p = 1L, ...,
     var <- .VAR(F_kal, p)
     est <- two_step_loadings(X, X_imp, F_kal, if(MFl) (n-nq+1L):n)
     beta <- est$beta
+    if(length(est$few)) warning("Fewer than 5*r+2 observations: loadings are estimated with imputed values for ", paste(Xnam[est$few], collapse = ", "))
     Q <- switch(rQi + 1L, diag(r),  diag(fvar(var$res)), cov(var$res))
     if(rRi) {
       if(idio.ar1) { # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation

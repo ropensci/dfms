@@ -35,3 +35,30 @@ test_that("two-step loadings of quarterly series are on the aggregated factors",
   res <- residuals(mod, standardized = TRUE, use.full.state = FALSE)
   expect_gt(1 - var(res[, "q"], na.rm = TRUE), 0.7)
 })
+
+test_that("summary() applies the aggregation weights to quarterly series", {
+  set.seed(11)
+  X <- sim_MQ_two_step()
+  X <- cbind(X, q2 = -X[, "q"] + rnorm(nrow(X)))
+  for (em in c("none", "BM")) {
+    # The order of quarterly.vars should not matter
+    mod <- suppressMessages(DFM(X, r = 1, p = 1, quarterly.vars = c("q2", "q"), em.method = em))
+    res <- residuals(mod, standardized = TRUE, use.full.state = FALSE)
+    R2 <- summary(mod)$R2
+    expect_equal(R2, 1 - apply(res, 2, var, na.rm = TRUE), tolerance = 1e-8, ignore_attr = TRUE)
+    expect_true(all(R2[c("q", "q2")] > 0.6))
+  }
+})
+
+test_that("two-step loadings are not overfitted for series with very few observations", {
+  for (seed in 1:5) {
+    set.seed(seed)
+    f <- replicate(2, as.numeric(arima.sim(list(ar = 0.7), 200)))
+    X <- f %*% matrix(rnorm(12), 2) + matrix(rnorm(1200), 200)
+    colnames(X) <- paste0("x", 1:6)
+    X[-sample(200, 8), 6] <- NA
+    expect_warning(mod <- DFM(X, r = 2, p = 1, em.method = "none"), "x6")
+    expect_gt(mod$R[6, 6], 0.3)
+    expect_lt(max(abs(mod$C[6, ])), 0.5)
+  }
+})
