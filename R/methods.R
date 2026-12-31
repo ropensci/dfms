@@ -1071,8 +1071,7 @@ predict.dfm <- function(object,
     for (i in fcr) X_fc[, i] <- X_fc[, i] + as.numeric(resFUN(rsid[, i], h, ...))
   } else if(!is.null(res <- object[["e"]]) && !use_state_forecast) {
     rho <- object$rho
-    res <- ftail(res, 4L) # Lags needed for quarterly series
-    for (i in seq_len(h)) res <- rbind(res, res[nrow(res), ] * rho)
+    res <- rbind(ftail(res, 4L), t(res[nrow(res), ] * outer(rho, seq_len(h), `^`))) # 4 lags needed for quarterly series
     if(length(object$quarterly.vars)) res[, qind] <- filter(res[, qind], c(1, 2, 3, 2, 1), sides = 1L)
     X_fc <- X_fc + res[-(1:4), , drop = FALSE]
   }

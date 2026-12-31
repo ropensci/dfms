@@ -22,57 +22,80 @@
 # Returns the change in the loadings (D), the AR(1) coefficients (rho), the innovation variances (sigma2), and the
 # initial state (F_0, V_0) with new values for the errors of quarterly series
 Mstep_AR1 <- function(kfs_res, rho, sigma2, V_0, sr, eind, TT, nq = 0L) {
-  ind <- c(sr, eind)
+  n <- length(eind)
   r <- length(sr)
-  ie <- r + seq_along(eind)
-  Z <- kfs_res$F_smooth[, ind, drop = FALSE]
-  Z0 <- kfs_res$F_smooth_0[ind]
-  V0 <- kfs_res$P_smooth_0[ind, ind]
-  V <- kfs_res$P_smooth[ind, ind,, drop = FALSE]
-  VV <- kfs_res$PPm_smooth[ind, ind,, drop = FALSE]
-
-  # Sums over t of E(z_t z_t'), E(z_{t-1} z_{t-1}') and E(z_t z_{t-1}'), where z_t = (f_t, e_t)
-  S11 <- crossprod(Z[-TT,, drop = FALSE]) + rowSums(V[,, -TT, drop = FALSE], dims = 2L) # Without t = 0
-  S00 <- S11 + tcrossprod(Z[TT, ]) + V[,, TT]
-  S01 <- crossprod(Z[-1L,, drop = FALSE], Z[-TT,, drop = FALSE]) + rowSums(VV[,, -1L, drop = FALSE], dims = 2L)
-  # e_0 is part of the initial state
-  S11e <- diag(S11)[ie] + (Z0^2 + diag(V0))[ie]
-  S01e <- S01[, ie, drop = FALSE] + tcrossprod(Z[1L, ], Z0[ie]) + VV[, ie, 1L]
-
+  Zf <- kfs_res$F_smooth[, sr, drop = FALSE]
+  Ze <- kfs_res$F_smooth[, eind, drop = FALSE]
+  V <- kfs_res$P_smooth
+  VV <- kfs_res$PPm_smooth
   F_0 <- drop(kfs_res$F_smooth_0)
   P_0 <- kfs_res$P_smooth_0
-  D <- matrix(0, length(eind), r)
-  for (i in seq_along(eind)) {
-    j <- ie[i]
-    a <- rho[i]
-    if(i == length(eind) - nq + 1L) { # First quarterly series: from here on with t = 0
-      S11 <- S11 + tcrossprod(Z0) + V0
-      S01 <- S01 + tcrossprod(Z[1L, ], Z0) + VV[,, 1L]
-      fl <- seq_len(5L * r) # f_0, ..., f_{-4}
-      lag <- rep(1:5, each = r)
-    }
-    G <- S00[sr, sr] - a * (S01[sr, sr] + t(S01[sr, sr])) + a^2 * S11[sr, sr]
-    g <- S00[sr, j] - a * (S01[j, sr] + S01e[sr, i]) + a^2 * S11[sr, j]
-    if(i > length(eind) - nq) {
-      el <- eind[i] + 0:4 # e_0, ..., e_{-4}
-      W <- sigma2[i] * ainv(V_0[el, el])
-      G <- G + rowsum(t(rowsum(W[lag, lag] * P_0[fl, fl], rep(sr, 5L))), rep(sr, 5L))
-      g <- g + drop(rowsum(rowSums(W[lag, ] * P_0[fl, el]), rep(sr, 5L)))
-    }
-    d <- drop(ainv(G) %*% g)
-    if(i > length(eind) - nq) { # e_0 - d'f_0, ..., e_{-4} - d'f_{-4}
-      B <- cbind(kronecker(diag(5), t(-d)), diag(5))
-      F_0[el] <- B %*% F_0[c(fl, el)]
-      V_0[el, el] <- B %*% tcrossprod(P_0[c(fl, el), c(fl, el)], B)
-    }
-    e00 <- S00[j, j] - 2 * sum(d * S00[sr, j]) + sum(d * (S00[sr, sr] %*% d))
-    e11 <- S11e[i] - 2 * sum(d * S11[sr, j]) + sum(d * (S11[sr, sr] %*% d))
-    e01 <- S01e[j, i] - sum(d * (S01[j, sr] + S01e[sr, i])) + sum(d * (S01[sr, sr] %*% d))
-    rho[i] <- e01 / e11
-    sigma2[i] <- (e00 - e01^2 / e11) / TT
-    D[i, ] <- d
+  Zfl <- Zf[-TT,, drop = FALSE] # f_{t-1} for t > 1
+  Zel <- rbind(F_0[eind], Ze[-TT,, drop = FALSE]) # e_{t-1}
+
+  # Sums over t of E(f_t f_t'), E(f_{t-1} f_{t-1}') and E(f_t f_{t-1}') + E(f_{t-1} f_t'), the latter two without f_0
+  ff00 <- crossprod(Zf) + sum3(V[sr, sr,, drop = FALSE])
+  ff11 <- ff00 - tcrossprod(Zf[TT, ]) - V[sr, sr, TT]
+  ff01 <- crossprod(Zf[-1L,, drop = FALSE], Zfl) + sum3(VV[sr, sr, -1L, drop = FALSE])
+  ff01 <- ff01 + t(ff01)
+  # The same for E(f_t e_t'), E(f_{t-1} e_{t-1}') and E(f_t e_{t-1}') + E(f_{t-1} e_t')
+  fe00 <- crossprod(Zf, Ze) + sum3(V[sr, eind,, drop = FALSE])
+  fe11 <- fe00 - tcrossprod(Zf[TT, ], Ze[TT, ]) - V[sr, eind, TT]
+  fe01 <- crossprod(Zf, Zel) + sum3(VV[sr, eind,, drop = FALSE]) +
+    t(crossprod(Ze[-1L,, drop = FALSE], Zfl) + sum3(VV[eind, sr, -1L, drop = FALSE]))
+  # The same for each error, including e_0, which is part of the initial state
+  k <- dim(V)[1L]
+  de <- eind + (eind - 1L) * k
+  dind <- rep(de, TT) + rep(0:(TT-1L) * k^2, each = n) # Diagonal elements of the errors in V and VV
+  ee00 <- .colSums(Ze^2, TT, n) + .rowSums(V[dind], n, TT)
+  ee11 <- ee00 - Ze[TT, ]^2 - V[dind[(TT-1L)*n + seq_len(n)]] + F_0[eind]^2 + P_0[de]
+  ee01 <- .colSums(Ze * Zel, TT, n) + .rowSums(VV[dind], n, TT)
+
+  if(nq) { # Quarterly series: add the terms in f_0
+    iq <- (n-nq+1L):n
+    eq <- eind[iq]
+    ff11q <- ff11 + tcrossprod(F_0[sr]) + P_0[sr, sr]
+    ff01q <- tcrossprod(Zf[1L, ], F_0[sr]) + VV[sr, sr, 1L]
+    ff01q <- ff01 + ff01q + t(ff01q)
+    fe11[, iq] <- fe11[, iq] + tcrossprod(F_0[sr], F_0[eq]) + P_0[sr, eq]
+    fe01[, iq] <- fe01[, iq] + tcrossprod(F_0[sr], Ze[1L, iq]) + matrix(VV[eq, sr, 1L], r, nq, byrow = TRUE)
+    # Covariances of f_0, ..., f_{-4}: one column for each pair of lags
+    fl <- seq_len(5L*r)
+    ffl <- P_0[fl, fl]
+    dim(ffl) <- c(r, 5L, r, 5L)
+    ffl <- aperm.default(ffl, c(1L, 3L, 2L, 4L))
+    dim(ffl) <- c(r^2, 25L)
+    F_0l <- matrix(F_0[fl], r)
   }
-  list(D = D, rho = rho, sigma2 = sigma2, F_0 = F_0, V_0 = V_0)
+
+  # Change in the loadings (one column for each series)
+  D <- fe00 - fe01 %r*% rho + fe11 %r*% rho^2
+  for (i in seq_len(n-nq)) D[, i] <- ainv(ff00 - rho[i] * ff01 + rho[i]^2 * ff11) %*% D[, i]
+  if(nq) for (i in iq) {
+    el <- eind[i] + 0:4 # e_0, ..., e_{-4}
+    fel <- P_0[fl, el]
+    dim(fel) <- c(r, 25L)
+    W <- as.vector(ainv(V_0[el, el])) * sigma2[i]
+    d <- ainv(ff00 - rho[i] * ff01q + rho[i]^2 * ff11q + as.vector(ffl %*% W)) %*% (D[, i] + fel %*% W)
+    D[, i] <- d
+    # Initial state: e_0 - d'f_0, ..., e_{-4} - d'f_{-4}
+    F_0[el] <- F_0[el] - crossprod(F_0l, d)
+    fel <- matrix(crossprod(d, fel), 5L)
+    V_0[el, el] <- P_0[el, el] - fel - t(fel) + as.vector(crossprod(ffl, as.vector(tcrossprod(d))))
+  }
+
+  # Autocorrelations and variances of e_t - d'f_t
+  ee00 <- ee00 + .colSums(D * (ff00 %*% D - 2 * fe00), r, n)
+  dff11 <- ff11 %*% D
+  dff01 <- ff01 %*% D
+  if(nq) {
+    dff11[, iq] <- ff11q %*% D[, iq]
+    dff01[, iq] <- ff01q %*% D[, iq]
+  }
+  ee11 <- ee11 + .colSums(D * (dff11 - 2 * fe11), r, n)
+  ee01 <- ee01 + .colSums(D * (dff01 / 2 - fe01), r, n)
+  rho <- ee01 / ee11
+  list(D = t(D), rho = rho, sigma2 = (ee00 - ee01 * rho) / TT, F_0 = F_0, V_0 = V_0)
 }
 
 
