@@ -41,3 +41,35 @@ colnames(F_kal2) <- paste0("f", 1:r)
 
 if(NCRAN) expect_equal(F_kal, F_kal2) else expect_equal(1L,1L)
 
+
+test_that("smoothed states and covariances are those of the joint normal distribution, with missing values", {
+  set.seed(11)
+  TT <- 6; n <- 3; k <- 2
+  A <- matrix(c(0.5, 0.1, -0.2, 0.4), 2); C <- matrix(rnorm(n * k), n)
+  Q <- diag(c(1, 0.5)); R <- diag(runif(n, 0.2, 1)); F_0 <- c(0.3, -0.1); P_0 <- diag(2)
+  X <- matrix(rnorm(TT * n), TT)
+  X[c(2, 9, 13)] <- NA
+  X[c(3, TT), ] <- NA
+  # Mean and covariance of the stacked states z_0, ..., z_T
+  i <- function(t) t * k + 1:k
+  m <- numeric((TT + 1) * k); V <- matrix(0, (TT + 1) * k, (TT + 1) * k)
+  m[i(0)] <- F_0; V[i(0), i(0)] <- P_0
+  for(t in 1:TT) {
+    m[i(t)] <- A %*% m[i(t - 1)]
+    V[i(t), ] <- A %*% V[i(t - 1), ]
+    V[, i(t)] <- t(V[i(t), ])
+    V[i(t), i(t)] <- A %*% V[i(t - 1), i(t - 1)] %*% t(A) + Q
+  }
+  # Conditional on the observations
+  x <- c(t(X)); o <- !is.na(x)
+  H <- cbind(matrix(0, TT * n, k), diag(TT) %x% C)[o, ]
+  K <- V %*% t(H) %*% solve(H %*% V %*% t(H) + (diag(TT) %x% R)[o, o])
+  m <- m + K %*% (x[o] - H %*% m); V <- V - K %*% H %*% V
+  ks <- SKFS(X, A, C, Q, R, F_0, P_0)
+  expect_equal(c(ks$F_smooth_0, t(ks$F_smooth)), c(m))
+  expect_equal(ks$P_smooth_0, V[i(0), i(0)])
+  for(t in 1:TT) {
+    expect_equal(ks$P_smooth[, , t], V[i(t), i(t)])
+    expect_equal(ks$PPm_smooth[, , t], V[i(t), i(t - 1)]) # Cov(z_t, z_t-1)
+  }
+})

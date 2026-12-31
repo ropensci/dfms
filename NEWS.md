@@ -36,6 +36,8 @@ This release corrects several computations, following a scientific review of the
 
 ## Other changes
 
+* Models with AR(1) errors are estimated more than twice as fast, mainly through a faster Kalman smoother (`SKFS()`). Other models also gain, especially mixed-frequency models. The results are the same.
+
 * `DFM(..., rR = "none")` now gives an error if the BM algorithm is used (missing data, `quarterly.vars` or `em.method = "BM"`), where it did not produce a valid covariance matrix (#111).
 
 * Fixed `DFM(..., idio.ar1 = TRUE, rR = "identity")`, which failed with `object 'res_AC1' not found`. The AR(1) coefficients are estimated as usual and only the error variances are fixed at 1 (#111). Thanks @charlescoverdale (#114).
