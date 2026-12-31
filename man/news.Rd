@@ -108,10 +108,12 @@ innovations and gains are computed on a consistent scale. Set
 }
 \note{
 This implementation is translated from the original MATLAB codes and is
-consistent with the BM2014 news decomposition formulas.
+consistent with the BM2014 news decomposition formulas. As in the original, only new releases are decomposed. If values that
+were already available in the old vintage have been revised, the impacts do not add up to the forecast revision, and a warning is issued.
+
 If the model was estimated with \code{max.missing < 1} and
-\code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading or trailing rows with many missing values
-may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
+\code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading rows with many missing values and
+empty trailing rows may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
 then \code{t.fcst} can become out of bounds. When \code{comparison} is provided
 as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (if present) and
 forces \code{max.missing = 1} for the re-estimation call to keep row alignment.

@@ -15,9 +15,9 @@ tsnarmimp(
 \arguments{
 \item{X}{a \code{T x n} numeric data matrix (incl. ts or xts objects) or data frame of stationary time series.}
 
-\item{max.missing}{numeric. Proportion of series missing for a case to be considered missing.}
+\item{max.missing}{numeric. Proportion of series missing for a case to be considered missing. \code{1} keeps all cases.}
 
-\item{na.rm.method}{character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} only removes cases at the beginning or end of the sample, whereas \code{"all"} always removes missing cases.}
+\item{na.rm.method}{character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} removes them at the beginning of the sample, and also removes cases at the end if all series are missing. Cases at the end with any data are kept, because the latest releases matter for forecasts. \code{"all"} always removes missing cases. \emph{Note} that this can leave gaps in the time series, which \code{\link{DFM}} does not account for.}
 
 \item{na.impute}{character. Method to impute missing values for the PCA estimates used to initialize the EM algorithm. Note that data are standardized (scaled and centered) beforehand. Available options are:
 \tabular{llll}{

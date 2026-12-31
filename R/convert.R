@@ -72,13 +72,14 @@ convert.dfm <- function(object, to=c("KFAS", "dlm"), ...) {
   ni <- dim(object$C)[1]
   nar <- n/nl
   P1inf <- P1t <- Tt <- Qt <- matrix(0, n, n)
-  P1t[1:nl, 1:nl] <- object$P_qml[,, 1]
+  is_2s <- is.null(object$F_qml) # em.method = "none"
+  P1t[1:nl, 1:nl] <- (if(is_2s) object$P_2s else object$P_qml)[,, 1]
   Qt[1:nl, 1:nl] <- object$Q
   Tt[1:nl, 1:n] <- object$A
   if (nar > 1) {
     Tt[(nl + 1):n, 1:(nl * (nar - 1))] <- diag(1, nl * (nar - 1), nl*(nar - 1))
   }
-  a1 <- matrix(rep(object$F_qml[1,], nar), nrow=n)
+  a1 <- matrix(rep((if(is_2s) object$F_2s else object$F_qml)[1,], nar), nrow=n)
   Zt <-  matrix(c(object$C, rep(0, ni * (nar - 1) * nl)), ncol = n)
   Rt <- diag(1, n, n)
   Ht <- object$R

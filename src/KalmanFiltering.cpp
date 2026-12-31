@@ -27,8 +27,8 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   // to avoid confusion between the matrices and their predicted (p) and filtered (f) states.
   // Additionally the results matrices for all time periods have a T in the name.
 
-  double loglik = retLL ? 0 : NA_REAL, dn = 0, detS;
-  if(retLL) dn = n * log(2.0 * datum::pi);
+  double loglik = retLL ? 0 : NA_REAL, ldS, sgn;
+  const double l2pi = log(2.0 * datum::pi);
   colvec Zp, Zf = F_0, et, xt;
   mat K, Vp, Vf = P_0, S, VCt;
 
@@ -70,7 +70,9 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
 
       // Intermediate results
       VCt = Vp * Ci.t();
-      S = inv(Ci * VCt + Ri); // .i();
+      S = Ci * VCt + Ri;
+      if(retLL) log_det(ldS, sgn, S); // det() can over- or underflow with many series
+      S = inv(S);
 
       // Prediction error
       et = xt - Ci * Zp;
@@ -84,10 +86,7 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
       Vf *= 0.5;
 
       // Compute likelihood. Skip this part if S is not positive definite.
-      if(retLL) {
-        detS = det(S);
-        if(detS > 0) loglik += log(detS) - as_scalar(et.t() * S * et) - dn;
-      }
+      if(retLL && sgn > 0) loglik -= ldS + as_scalar(et.t() * S * et) + n_c * l2pi;
 
     } else { // If all missing: just prediction.
       Zf = Zp;
@@ -200,8 +199,8 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   // to avoid confusion between the matrices and their predicted (p) and filtered (f) states.
   // Additionally the results matrices for all time periods have a T in the name.
 
-  double loglik = retLL ? 0 : NA_REAL, dn = 0, detS;
-  if(retLL) dn = n * log(2.0 * datum::pi);
+  double loglik = retLL ? 0 : NA_REAL, ldS, sgn;
+  const double l2pi = log(2.0 * datum::pi);
   colvec Zp, Zf = F_0, et, xt;
   mat K, Vp, Vf = P_0, S, VCt;
 
@@ -243,7 +242,9 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
 
       // Intermediate results
       VCt = Vp * Ci.t();
-      S = inv(Ci * VCt + Ri); //.i();
+      S = Ci * VCt + Ri;
+      if(retLL) log_det(ldS, sgn, S); // det() can over- or underflow with many series
+      S = inv(S);
 
       // Prediction error
       et = xt - Ci * Zp;
@@ -257,10 +258,7 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
       Vf *= 0.5;
 
       // Compute likelihood. Skip this part if S is not positive definite.
-      if(retLL) {
-        detS = det(S);
-        if(detS > 0) loglik += log(detS) - as_scalar(et.t() * S * et) - dn; // Standard Kalman Filter Likelihood
-      }
+      if(retLL && sgn > 0) loglik -= ldS + as_scalar(et.t() * S * et) + n_c * l2pi; // Standard Kalman Filter Likelihood
 
     } else { // If all missing: just prediction.
       Zf = Zp;

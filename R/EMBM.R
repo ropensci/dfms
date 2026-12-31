@@ -32,7 +32,7 @@ EMstepBMOPT <- function(X, A, C, Q, R, F_0, P_0, XW0, W, n, r, sr, TT, dgind, dn
 
   if(rQi) {
     Qsr = (EZZ[sr, sr] - tcrossprod(A_new[sr, , drop = FALSE], EZZ_FB[sr, , drop = FALSE])) / TT
-    Q_new[sr, sr] = if(rQi == 2L) Qsr else diag(diag(Qsr))
+    Q_new[sr, sr] = if(rQi == 2L) Qsr else diag(diag(Qsr), r)
   } else Q_new[sr, sr] = diag(r)
 
   Zsmooth = Zsmooth[, sr, drop = FALSE]

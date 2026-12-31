@@ -17,7 +17,7 @@ init_cond <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi) {
   var <- .VAR(F_pc, p)
   A <- rbind(t(var$A), diag(1, rp-r, rp)) # var$A is rp x r matrix
   Q <- matrix(0, rp, rp)
-  Q[sr, sr] <- switch(rQi + 1L, diag(r),  diag(fvar(var$res)), cov(var$res))
+  Q[sr, sr] <- switch(rQi + 1L, diag(r),  diag(fvar(var$res), r), cov(var$res))
 
   # Initial state and state covariance (P) ------------
   F_0 <- if(isTRUE(BMl)) rep(0, rp) else var$X[1L, ] # BM14 uses zeros, DGR12 uses the first row of PC's. Both give more or less the same...
@@ -29,7 +29,7 @@ init_cond <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi) {
 }
 
 
-init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss, tol) {
+init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss) {
   rp <- r * p
   sr <- seq_len(r)
   srp <- seq_len(rp)
@@ -38,10 +38,10 @@ init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss, tol)
   # Observation equation -------------------------------
   C <- cbind(v, matrix(0, n, rp-r), diag(n))
 
+  res <- X - tcrossprod(F_pc, v) # residuals from static predictions
+  # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
+  res_AC1 <- AC1(res, anymiss)
   if(rRi) {
-    res <- X - tcrossprod(F_pc, v) # residuals from static predictions
-    # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
-    res_AC1 <- AC1(res, anymiss)
     res <- res[-1L, ] %-=% setop(res[-nrow(res), ], "*", res_AC1, rowwise = TRUE)
     R <- if(rRi == 2L) cov(res, use = "pairwise.complete.obs") else diag(fvar(res, na.rm = TRUE))
   } else R <- diag(n)
@@ -52,7 +52,7 @@ init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss, tol)
   A[sr, srp] <- t(var$A)
   if(p > 1L) A[(r+1L):rp, srp] <- diag(1, rp-r, rp)
   A[end, end] <- diag(res_AC1) # Estimates of residual autocorrelation
-  Q[sr, sr] <- switch(rQi + 1L, diag(r),  diag(fvar(var$res)), cov(var$res))
+  Q[sr, sr] <- switch(rQi + 1L, diag(r),  diag(fvar(var$res), r), cov(var$res))
   Q[end, end] <- R # Observation covariance is estimated in State Equation
 
   # Initial state and state covariance (P) ------------
@@ -63,13 +63,14 @@ init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss, tol)
   P_0[srp, srp] <- ainv(diag(rp^2) - kronecker(tmp, tmp)) %*% unattrib(Q[srp, srp, drop = FALSE])
   P_0[end, end] <- diag(1/(1-res_AC1^2) * diag(R))
   if(rRi == 2L) R <- diag(n)
-  diag(R) <- tol # The actual observation covariance is a very small fixed number (kappa)
+  diag(R) <- kappa # The actual observation covariance is a very small fixed number
 
   return(list(A = A, C = C, Q = Q, R = R, F_0 = F_0, P_0 = P_0))
 }
 
 
-# Global variable in the package
+# Global variables in the package
+kappa <- 1e-4 # Fixed observation variance in models with AR(1) errors, as in BM14
 Rcon <- matrix(c(2, -1, 0, 0, 0,
                  3, 0, -1, 0, 0,
                  2, 0, 0, -1, 0,
@@ -96,7 +97,10 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
   for (i in (nm+1):n) {
       x_i = X[rC:TT, i]
       nna = whichNA(x_i, invert = TRUE)
-      if (length(nna) < ncol(FF) + 2L) x_i = X_imp[rC:TT, i]
+      if (length(nna) < ncol(FF) + 2L) { # Too few observations: use imputed values
+        x_i = X_imp[rC:TT, i]
+        nna = seq_along(x_i)
+      }
       ff_i = FF[nna, ]
       x_i = x_i[nna] # Quarterly observations (no interpolation)
       Iff_i = ainv(crossprod(ff_i))
@@ -127,7 +131,7 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
   A[(r+1L):rpC, 1:(rpC-r)] <- diag(rpC-r)
   A[(rpC+nq+1L):rpC5nq, (rpC+1L):(rpC+4L*nq)] <- diag(4*nq) # Shifts quarterly errors: e_{t-1}, ..., e_{t-4} take the value of the previous lag
 
-  Q[1:r, 1:r] <- switch(rQi + 1L, diag(r), diag(fvar(var$res)), cov(var$res))
+  Q[1:r, 1:r] <- switch(rQi + 1L, diag(r), diag(fvar(var$res), r), cov(var$res))
   # Residuals are aggregated errors, so divide by 19 = 1^2 + 2^2 + 3^2 + 2^2 + 1^2 to get the variance of e_t
   Q[(rpC+1):(rpC+nq), (rpC+1):(rpC+nq)] <- if(rRi == 2L)
       cov(res[, -seq_len(nm), drop = FALSE], use = "pairwise.complete.obs") / 19 else if(rRi == 1L)
@@ -151,7 +155,7 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
 # Mixed frequency with AR(1) idiosyncratic errors
 # Based on MATLAB: EM_DFM_SS_idio_restrMQ.m InitCond()
 # State vector: [factors(rpC), monthly_errors(nm), quarterly_error_lags(5*nq)]
-init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anymiss, tol) {
+init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anymiss) {
 
   # Dimensions
   rp <- r * p
@@ -177,7 +181,10 @@ init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anym
   for (i in (nm+1L):n) {
     x_i <- X[rC:TT, i]
     nna <- whichNA(x_i, invert = TRUE)
-    if (length(nna) < ncol(FF) + 2L) x_i <- X_imp[rC:TT, i]
+    if (length(nna) < ncol(FF) + 2L) { # Too few observations: use imputed values
+      x_i <- X_imp[rC:TT, i]
+      nna <- seq_along(x_i)
+    }
     ff_i <- FF[nna, , drop = FALSE]
     x_i <- x_i[nna]
     Iff_i <- ainv(crossprod(ff_i))
@@ -228,6 +235,7 @@ init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anym
       SM[i] <- R_init[i, i]
     }
   }
+  if(!rRi) SM[] <- 1 # rR = "identity", as in the EM step
   # Stationary variance for monthly errors
   initViM <- SM / (1 - BM^2)
 
@@ -258,7 +266,7 @@ init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anym
 
   # Build Q matrix: blkdiag(Q_factors, SM, SQ)
   Q <- matrix(0, state_dim, state_dim)
-  Q[sr, sr] <- switch(rQi + 1L, diag(r), diag(fvar(var$res)), cov(var$res))
+  Q[sr, sr] <- switch(rQi + 1L, diag(r), diag(fvar(var$res), r), cov(var$res))
 
   # Monthly innovation variance (diagonal)
   Q[monthly_idx, monthly_idx] <- diag(SM)
@@ -275,7 +283,7 @@ init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anym
 
   # Observation covariance R: fixed small value (kappa)
   # Actual observation error variance is modeled in state equation
-  R <- tol * diag(n)
+  R <- kappa * diag(n)
 
   # Initial state and state covariance (P) ------------
   F_0 <- rep(0, state_dim)

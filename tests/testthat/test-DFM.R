@@ -123,3 +123,44 @@ test_that("rR = 'none' is only available where it can be estimated", {
   expect_true(mod$em.method == "DGR" && mod$converged)
   expect_gt(min(eigen(mod$R)$values), 0)
 })
+
+test_that("sparse rows at the end are kept, and empty ones are removed with a message", {
+  set.seed(3)
+  X <- as.numeric(arima.sim(list(ar = 0.7), 60)) %o% runif(10, 0.5, 1) + rnorm(600)
+  X[c(1, 60), -2] <- NA # Only one series in the first and last period
+  mod <- suppressMessages(DFM(X, r = 1))
+  expect_identical(mod$rm.rows, 1L)
+  expect_identical(nrow(mod$F_qml), 59L)
+  X[60, 2] <- NA
+  expect_message(mod <- DFM(X, r = 1), "Rows removed at the end of the sample: 1.*row 59")
+  expect_identical(mod$rm.rows, c(1L, 60L))
+})
+
+test_that("em.method = 'DGR' warns if data is missing", {
+  X <- diff(BM14_M[, 1:8])[-1, ]
+  expect_warning(suppressMessages(DFM(X, r = 1, em.method = "DGR")), "missing values as zeros")
+  expect_no_warning(suppressMessages(DFM(na.omit(X), r = 1, em.method = "DGR")))
+})
+
+test_that("rQ = 'diagonal' works with one factor", {
+  X <- na.omit(diff(BM14_M[, 1:8]))
+  for(em in c("DGR", "BM", "none")) {
+    m <- lapply(c("none", "diagonal"), function(rQ) suppressMessages(DFM(X, r = 1, rQ = rQ, em.method = em)))
+    expect_equal(m[[1]]$F_2s, m[[2]]$F_2s)
+    expect_equal(m[[1]]$Q, m[[2]]$Q)
+  }
+})
+
+test_that("starting values of short quarterly series use imputed values", {
+  set.seed(7)
+  TT <- 240
+  f <- replicate(4, as.numeric(arima.sim(list(ar = 0.6), TT)))
+  y <- as.numeric(stats::filter(f %*% rnorm(4) + rnorm(TT), c(1, 2, 3, 2, 1), sides = 1))
+  y[c(1:(TT - 24), setdiff(1:TT, seq(3, TT, 3)))] <- NA # 8 quarterly values
+  X <- cbind(f %*% matrix(rnorm(48), 4) + rnorm(TT * 12), y)
+  colnames(X) <- c(paste0("x", 1:12), "q")
+  for(ar1 in c(FALSE, TRUE)) {
+    mod <- suppressWarnings(suppressMessages(DFM(X, r = 4, quarterly.vars = "q", idio.ar1 = ar1, max.iter = 25)))
+    expect_lt(max(abs(mod$C["q", ])), 1)
+  }
+})
