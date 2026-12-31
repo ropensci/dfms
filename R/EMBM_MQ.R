@@ -12,7 +12,7 @@
 # i_idio: a vector of indicators specifying which variables are idiosyncratic noise variables.'
 
 # Z_0 = F_0; V_0 = P_0
-EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_ind, r, p, R_mat, n, nq, sr, TT, rQi, rRi) {
+EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_ind, r, p, n, nq, sr, TT, rQi, rRi) {
 
   # Define dimensions of the input arguments
   rC = 5L # ncol(Rcon)
@@ -83,21 +83,18 @@ EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_in
   C_new[1:nm, sr] = solve.default(dnkron, unattrib(nom)) # ainv() -> slower...
 
   # Now updating the quarterly observation matrix C
-  for (i in (nm+1):n) {
-      denom = numeric(rC^2)
-      nom = numeric(rC)
-
-      for (t in 1:TT) {
-          if(NW[t, i]) denom %+=% (crossprod(Zsmooth[t, 1:rC, drop = FALSE]) + Vsmooth[1:rC, 1:rC , t])
-          nom %+=% (XW0[t, i] * Zsmooth[t, 1:rC])
-      }
-      dim(denom) = c(rC, rC)
-      denom_inv = ainv(denom)
-      C_i = denom_inv %*% nom # Is this a scalar? -> yes, otherwise the replacement with C_new doesn't make sense
-      tmp = tcrossprod(denom_inv, R_mat)
-      C_i_constr = C_i - tmp %*% ainv(R_mat %*% tmp) %*% R_mat %*% C_i
-      C_new[i, 1:rC] = C_i_constr
-  }
+  # The complete data for quarterly series is the latent monthly series y_t = C_q f_t + e_t, both parts of which are in the
+  # state. The aggregation x = w'y (R = 0) has no parameters, so the M-step is a regression of y_t on f_t over all t:
+  # C_q_new = E(y'F) E(F'F)^-1 = C_q + E(e'F) E(F'F)^-1. The restrictions on the lagged loadings hold by construction.
+  srnq = (nm+1L):n
+  EeF = crossprod(Zsmooth[, rpC1nq, drop = FALSE], Zsmooth[, sr, drop = FALSE]) +
+    matrix(sum3(Vsmooth[rpC1nq, sr,, drop = FALSE]), nq)
+  D = EeF %*% ainv(EZZ[sr, sr, drop = FALSE])
+  C_new[srnq, 1:rC] = kronecker(t(c(1, 2, 3, 2, 1)), C[srnq, sr, drop = FALSE] + D)
+  # The error variance is evaluated at the new loadings
+  Qe = diag(Q_new[rpC1nq, rpC1nq, drop = FALSE]) - rowSums(D * EeF) / TT
+  Qe[Qe < 1e-10] = 1e-10
+  Q_new[rpC1nq, rpC1nq] = diag(Qe, nrow = nq)
 
   if(rRi) {
     R_new = matrix(0, n, n)
