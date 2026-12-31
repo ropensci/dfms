@@ -40,7 +40,7 @@ init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss) {
 
   res <- X - tcrossprod(F_pc, v) # residuals from static predictions
   # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
-  res_AC1 <- AC1(res, anymiss)
+  res_AC1 <- AC1(res, anymiss) # Also needed for A and P_0 if rR = "identity"
   if(rRi) {
     res <- res[-1L, ] %-=% setop(res[-nrow(res), ], "*", res_AC1, rowwise = TRUE)
     R <- if(rRi == 2L) cov(res, use = "pairwise.complete.obs") else diag(fvar(res, na.rm = TRUE))

@@ -38,9 +38,11 @@ This release corrects several computations, following a scientific review of the
 
 * `DFM(..., rR = "none")` now gives an error if the BM algorithm is used (missing data, `quarterly.vars` or `em.method = "BM"`), where it did not produce a valid covariance matrix (#111).
 
+* Fixed `DFM(..., idio.ar1 = TRUE, rR = "identity")`, which failed with `object 'res_AC1' not found`. The AR(1) coefficients are estimated as usual and only the error variances are fixed at 1 (#111). Thanks @charlescoverdale (#114).
+
 * `DFM(..., em.method = "DGR")` now gives a warning if data is missing, as missing values are treated as zeros in the EM iterations. `rR = "none"` with the DGR algorithm no longer sets negative error covariances to zero.
 
-* Fixed errors with `rQ = "diagonal"` and `r = 1`, with `idio.ar1 = TRUE` and `rR = "identity"`, and with `em.method = "none"` in mixed-frequency models with AR(1) errors.
+* Fixed errors with `rQ = "diagonal"` and `r = 1` and with `em.method = "none"` in mixed-frequency models with AR(1) errors.
 
 * Corrected the theoretical vignette (transition matrix of the quarterly errors, length of the state vector) and the formulas for the information criteria in `?ICr`. The introductory vignette was updated.
 
