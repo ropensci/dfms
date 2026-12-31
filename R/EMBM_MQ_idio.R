@@ -84,7 +84,7 @@ EMstepBMMQidio <- function(X, A, C, Q, R, Z_0, V_0, r, p, n, nq, sr, TT, rQi, rR
   # ==========================================
   if(rRi == 2L) stop("Cannot estimate unrestricted observation covariance matrix together with AR(1) serial correlation")
   all_error_idx <- c(monthly_idx, quarterly_first_idx)
-  err <- Mstep_AR1(kfs_res, diag(A)[all_error_idx], sr, all_error_idx, TT)
+  err <- Mstep_AR1(kfs_res, diag(A)[all_error_idx], diag(Q)[all_error_idx], V_0, sr, all_error_idx, TT, nq)
   if(!rRi) err$sigma2[snm] <- 1
   diag(A_new)[all_error_idx] <- err$rho
   diag(Q_new)[all_error_idx] <- err$sigma2
@@ -95,17 +95,16 @@ EMstepBMMQidio <- function(X, A, C, Q, R, Z_0, V_0, r, p, n, nq, sr, TT, rQi, rR
   # ==========================================
   # Update initial conditions: covariance blocks of factors, monthly errors, and the lags of each quarterly error
   # ==========================================
-  V_0_new <- V_0
+  V_0_new <- err$V_0 # Has new values for the quarterly errors
   V_0_new[srpC, srpC] <- Vsmooth0[srpC, srpC]
   V_0_new[monthly_idx, monthly_idx] <- diag(diag(Vsmooth0[monthly_idx, monthly_idx, drop = FALSE]), nm)
-  for (i in quarterly_first_idx) V_0_new[i + 0:4, i + 0:4] <- Vsmooth0[i + 0:4, i + 0:4]
 
   return(list(
     A = A_new,
     C = C_new,
     Q = Q_new,
     R = R,  # R stays fixed at kappa * I
-    F_0 = drop(Zsmooth0),
+    F_0 = err$F_0,
     P_0 = V_0_new,
     loglik = loglik
   ))

@@ -7,13 +7,21 @@
 # c_new = c + d, where d is the regression of e_t - rho e_{t-1} on f_t - rho f_{t-1}. Then rho and the variance follow from
 # e_t - d'f_t. The initial state is not changed by d, hence the terms in f_0 drop out.
 #
+# For quarterly series, the first observations also depend on the months before the sample, which are in the initial state. Thus
+# the complete data include y_0, ..., y_{-4}, and e_0, ..., e_{-4} also change with d: the terms in f_0 stay, and the regression
+# includes these months, weighted by the inverse of their initial covariance. Their initial mean is free, thus only covariances enter.
+#
 # kfs_res: output of SKFS()
 # rho: current AR(1) coefficients
+# sigma2: current innovation variances
+# V_0: current covariance of the initial state
 # sr: 1:r, position of f_t in the state vector
 # eind: position of e_t in the state vector, for each series
 # TT: number of time periods
-# Returns the change in the loadings (D), the AR(1) coefficients (rho) and the innovation variances (sigma2)
-Mstep_AR1 <- function(kfs_res, rho, sr, eind, TT) {
+# nq: number of quarterly series (the last ones), where e_t is followed by its 4 lags in the state vector
+# Returns the change in the loadings (D), the AR(1) coefficients (rho), the innovation variances (sigma2), and the
+# initial state (F_0, V_0) with new values for the errors of quarterly series
+Mstep_AR1 <- function(kfs_res, rho, sigma2, V_0, sr, eind, TT, nq = 0L) {
   ind <- c(sr, eind)
   r <- length(sr)
   ie <- r + seq_along(eind)
@@ -31,13 +39,32 @@ Mstep_AR1 <- function(kfs_res, rho, sr, eind, TT) {
   S11e <- diag(S11)[ie] + (Z0^2 + diag(V0))[ie]
   S01e <- S01[, ie, drop = FALSE] + tcrossprod(Z[1L, ], Z0[ie]) + VV[, ie, 1L]
 
+  F_0 <- drop(kfs_res$F_smooth_0)
+  P_0 <- kfs_res$P_smooth_0
   D <- matrix(0, length(eind), r)
-  sigma2 <- rho
   for (i in seq_along(eind)) {
     j <- ie[i]
     a <- rho[i]
+    if(i == length(eind) - nq + 1L) { # First quarterly series: from here on with t = 0
+      S11 <- S11 + tcrossprod(Z0) + V0
+      S01 <- S01 + tcrossprod(Z[1L, ], Z0) + VV[,, 1L]
+      fl <- seq_len(5L * r) # f_0, ..., f_{-4}
+      lag <- rep(1:5, each = r)
+    }
     G <- S00[sr, sr] - a * (S01[sr, sr] + t(S01[sr, sr])) + a^2 * S11[sr, sr]
-    d <- drop(ainv(G) %*% (S00[sr, j] - a * (S01[j, sr] + S01e[sr, i]) + a^2 * S11[sr, j]))
+    g <- S00[sr, j] - a * (S01[j, sr] + S01e[sr, i]) + a^2 * S11[sr, j]
+    if(i > length(eind) - nq) {
+      el <- eind[i] + 0:4 # e_0, ..., e_{-4}
+      W <- sigma2[i] * ainv(V_0[el, el])
+      G <- G + rowsum(t(rowsum(W[lag, lag] * P_0[fl, fl], rep(sr, 5L))), rep(sr, 5L))
+      g <- g + drop(rowsum(rowSums(W[lag, ] * P_0[fl, el]), rep(sr, 5L)))
+    }
+    d <- drop(ainv(G) %*% g)
+    if(i > length(eind) - nq) { # e_0 - d'f_0, ..., e_{-4} - d'f_{-4}
+      B <- cbind(kronecker(diag(5), t(-d)), diag(5))
+      F_0[el] <- B %*% F_0[c(fl, el)]
+      V_0[el, el] <- B %*% tcrossprod(P_0[c(fl, el), c(fl, el)], B)
+    }
     e00 <- S00[j, j] - 2 * sum(d * S00[sr, j]) + sum(d * (S00[sr, sr] %*% d))
     e11 <- S11e[i] - 2 * sum(d * S11[sr, j]) + sum(d * (S11[sr, sr] %*% d))
     e01 <- S01e[j, i] - sum(d * (S01[j, sr] + S01e[sr, i])) + sum(d * (S01[sr, sr] %*% d))
@@ -45,7 +72,7 @@ Mstep_AR1 <- function(kfs_res, rho, sr, eind, TT) {
     sigma2[i] <- (e00 - e01^2 / e11) / TT
     D[i, ] <- d
   }
-  list(D = D, rho = rho, sigma2 = sigma2)
+  list(D = D, rho = rho, sigma2 = sigma2, F_0 = F_0, V_0 = V_0)
 }
 
 
@@ -102,7 +129,7 @@ EMstepBMidio = function(X, A, C, Q, R, Z_0, V_0, r, p, n, sr, TT, rQi, rRi) {
 
   # Loadings and AR(1) errors
   if(rRi == 2L) stop("Cannot estimate unrestricted observation covariance matrix together with AR(1) serial correlation")
-  err = Mstep_AR1(kfs_res, diag(A)[rp1nr], sr, rp1nr, TT)
+  err = Mstep_AR1(kfs_res, diag(A)[rp1nr], diag(Q)[rp1nr], V_0, sr, rp1nr, TT)
   C_new = C
   C_new[, sr] = C[, sr] + err$D
   A_new[rp1nr, rp1nr] = diag(err$rho)

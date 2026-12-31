@@ -6,7 +6,7 @@
 >
 > | Finding | In 1.1.0 |
 > |---|---|
-> | 1 | Fixed: exact M-step for the loadings, `Mstep_AR1()` |
+> | 1 | Fixed: exact M-step for the loadings, `Mstep_AR1()`. For quarterly series it includes the months before the sample, as pointed out by @charlescoverdale in #111 |
 > | 2 | Fixed: rows with any data at the end are kept, message if empty ones are removed |
 > | 3, 5, 6, 8, 9, 11, 12, 15, 18 | Fixed |
 > | 4 | Missing values and two-step models fixed; error for MQ and AR(1) models, which are not supported |

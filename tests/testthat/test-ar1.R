@@ -40,6 +40,19 @@ test_that("the likelihood of models with AR(1) errors does not decrease and is m
   }
 })
 
+test_that("the likelihood does not decrease if quarterly data start in the first month and the starting loadings are poor", {
+  X <- sim_ar1(8, TT = 50, nq = 2)[3:50, ]
+  s <- fit(X, r = 1, idio.ar1 = TRUE, quarterly.vars = c("x7", "x8"), min.iter = 1, max.iter = 1)$ss_full
+  s$C[7:8, 1:5] <- rep(c(1, 2, 3, 2, 1), each = 2) * -0.5
+  X <- fscale(X)
+  loglik <- numeric(40)
+  for(i in 1:40) {
+    s <- dfms:::EMstepBMMQidio(X, s$A, s$C, s$Q, s$R, drop(s$F_0), s$P_0, r = 1, p = 1, n = 8, nq = 2, sr = 1, TT = 48, rQi = 2, rRi = 1)
+    loglik[i] <- s$loglik
+  }
+  expect_gt(min(diff(loglik)), -1e-6) # Fell by 5.8 without the months before the sample in the regression
+})
+
 test_that("loadings of models with AR(1) errors are estimated", {
   mod <- fit(sim_ar1(1), r = 1, idio.ar1 = TRUE)
   expect_gt(max(abs(mod$C - mod$eigen$vectors[, 1])), 0.05)
