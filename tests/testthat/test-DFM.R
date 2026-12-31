@@ -113,3 +113,13 @@ data["1988-03-31",1]<-NA
 data1<-data[time(data)<="1987-12-31"]
 
 expect_visible(DFM(data1[,c("x1","x2","y")], r = 1, p = 1, quarterly.vars = c("y")))
+
+test_that("rR = 'none' is only available where it can be estimated", {
+  X <- diff(BM14_M[, 1:8])
+  expect_error(DFM(X, r = 1, rR = "none"), "rR = \"none\"")
+  Xc <- na.omit(X)
+  expect_error(DFM(Xc, r = 1, rR = "none", em.method = "BM"), "rR = \"none\"")
+  mod <- DFM(Xc, r = 1, rR = "none") # Complete data: DGR
+  expect_true(mod$em.method == "DGR" && mod$converged)
+  expect_gt(min(eigen(mod$R)$values), 0)
+})

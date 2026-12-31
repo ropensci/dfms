@@ -56,7 +56,7 @@ dfm_build_ss_full_none <- function(save.full.state, idio.ar1, MFl, init, var, be
 #' @param save.full.state logical. Save full state-space matrices and smoothed states in \code{ss_full}? Set to \code{FALSE} to reduce object size.
 #' @param quarterly.vars character. Names of quarterly variables in \code{X} (if any). Monthly variables should be to the left of the quarterly variables in the data matrix and quarterly observations should be provided every 3rd period.
 #' @param rQ character. Restrictions on the state (transition) covariance matrix (Q).
-#' @param rR character. Restrictions on the observation (measurement) covariance matrix (R).
+#' @param rR character. Restrictions on the observation (measurement) covariance matrix (R). \code{"none"} is not available with the \code{"BM"} algorithm, i.e. with missing data, quarterly variables or AR(1) errors (see \code{em.method}).
 #' @param em.method character. The implementation of the Expectation Maximization Algorithm used. The options are:
 #'    \tabular{llll}{
 #' \code{"auto"} \tab\tab Automatic selection: \code{"BM"} if \code{anyNA(X)}, else \code{"DGR"}. \cr\cr
@@ -449,6 +449,7 @@ DFM <- function(X, r, p = 1L, ...,
   if(anymiss && length(rm.rows)) anymiss <- any(W)
   BMl <- switch(tolower(em.method[1L]), auto = anymiss || idio.ar1 || MFl, dgr = FALSE || idio.ar1 || MFl,
                 bm = TRUE, none = NA, stop("Unknown EM option:", em.method[1L]))
+  if(isTRUE(BMl) && rRi == 2L) stop("rR = \"none\" is not supported by the BM algorithm, which is used with missing data, quarterly variables or AR(1) errors. Please use rR = \"diagonal\".")
 
   # Run PCA to get initial factor estimates:
   #' @srrstats {G3.0} *Statistical software should never compare floating point numbers for equality. All numeric equality comparisons should either ensure that they are made between integers, or use appropriate tolerances for approximate equality.*

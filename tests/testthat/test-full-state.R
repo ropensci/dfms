@@ -117,3 +117,21 @@ test_that("use.full.state preserves shapes for BM14 small MQ with idio.ar1", {
   mod <- DFM(X, r = 2, p = 2, quarterly.vars = quarterly.vars, idio.ar1 = TRUE)
   compare_full_state(mod, h = 3, tol = 1e-6, expect_equal_values = FALSE)
 })
+
+test_that("the full state is only used for the final factor estimates", {
+  X <- diff(BM14_M[, 1:8])
+  for (ar1 in c(FALSE, TRUE)) {
+    mod <- suppressMessages(DFM(X, r = 2, p = 2, idio.ar1 = ar1))
+    comp <- unattrib(tcrossprod(mod$F_2s, mod$C)) # Two-step factors with the final loadings
+    expect_equal(unattrib(fitted(mod, "2s", standardized = TRUE, na.keep = FALSE)), comp)
+    expect_equal(unattrib(residuals(mod, "2s", standardized = TRUE, na.keep = FALSE)), unattrib(mod$X_imp) - comp)
+    fc <- predict(mod, h = 3, method = "2s")
+    expect_equal(fc$F_fcst, predict(mod, h = 3, method = "2s", use.full.state = FALSE)$F_fcst)
+    expect_equal(unattrib(fc$F_fcst[1, ]), unattrib(drop(mod$A %*% c(t(mod$F_2s[nrow(mod$F_2s) - 0:1, ])))))
+    # The default is unchanged
+    expect_equal(unattrib(fitted(mod, standardized = TRUE, na.keep = FALSE)), unattrib(tcrossprod(mod$ss_full$F_smooth, mod$ss_full$C)))
+  }
+  # Two-step models: the full state holds the two-step estimates
+  mod <- suppressMessages(DFM(X, r = 2, p = 2, idio.ar1 = TRUE, em.method = "none"))
+  expect_equal(unattrib(fitted(mod, standardized = TRUE, na.keep = FALSE)), unattrib(tcrossprod(mod$ss_full$F_smooth, mod$ss_full$C)))
+})

@@ -8,6 +8,12 @@
 
 * Fixed mixed-frequency estimation without AR(1) errors (`quarterly.vars` with `idio.ar1 = FALSE`): the lagged quarterly error states did not shift in the transition matrix, so the (1, 2, 3, 2, 1) aggregation of quarterly errors was not applied and their variance was strongly overestimated. The initial quarterly error variance is now also divided by 19, as in the original code of Banbura and Modugno (2014). Estimates from such models will change. Thanks @charlescoverdale for reporting (#111).
 
+* `fitted()`, `residuals()` and `predict()` with `method = "2s"` now use the Two-Step factor estimates for models estimated by EM. Since v1.0.0 they returned the QML results, unless `use.full.state = FALSE` (#111). In models with AR(1) errors, `residuals(..., standardized = TRUE)` now also respects `method`.
+
+* `convert(..., to = "KFAS")` now passes missing values on as missing, as documented. Before, the imputed values were treated as observed data, which affected smoothed factors, forecasts and prediction intervals. Models with `quarterly.vars` or `idio.ar1 = TRUE` were not converted correctly and now give an error (#111).
+
+* `DFM(..., rR = "none")` now gives an error if the BM algorithm is used (missing data, `quarterly.vars` or `em.method = "BM"`), where it did not produce a valid covariance matrix (#111).
+
 # dfms 1.0.1
 
 * New function `convert()` to export `dfm` objects to `dlm` or `KFAS` state-space formats, enabling their forecasting, smoothing, and prediction-interval functionality. Thanks @kletts (#106).
