@@ -362,9 +362,12 @@ as.data.frame.dfm <- function(x, ...,
   return(res)
 }
 
+# The full state-space (ss_full) and AR(1) residuals (e) belong to the final estimates
+is_final_method <- function(object, method) method == switch(object$em.method, none = "2s", "qml")
+
 predict_dfm_core <- function(object, method, use.full.state = TRUE) {
   method <- tolower(method)
-  if(isTRUE(use.full.state) && method != "pca" && length(object$ss_full)) {
+  if(isTRUE(use.full.state) && is_final_method(object, method) && length(object$ss_full)) {
     ss_full <- object$ss_full
     if(!is.null(ss_full) && !is.null(ss_full$C) && !is.null(ss_full$F_smooth)) {
       if(nrow(ss_full$F_smooth) == nrow(object$X_imp) && nrow(ss_full$C) == ncol(object$X_imp)) {
@@ -399,7 +402,7 @@ predict_dfm_core <- function(object, method, use.full.state = TRUE) {
 #' @param orig.format logical. \code{TRUE} returns residuals/fitted values in a data format similar to \code{X}.
 #' @param standardized logical. \code{FALSE} will put residuals/fitted values on the original data scale.
 #' @param na.keep logical. \code{TRUE} inserts missing values where \code{X} is missing (default \code{TRUE} as residuals/fitted values are only defined for observed data). \code{FALSE} returns the raw prediction, which can be used to interpolate data based on the DFM. For residuals, \code{FALSE} returns the difference between the prediction and the initial imputed version of \code{X} use for PCA to initialize the Kalman Filter.
-#' @param use.full.state logical. Use the full state-space (if available) for fitted values and residuals. This includes idiosyncratic state components when \code{idio.ar1 = TRUE}, so fitted values reflect the full observation equation and residuals measure what is left after both factor and idiosyncratic components. Set to \code{FALSE} to obtain factor-only fitted values and residuals. Falls back to the compact form if unavailable or if \code{method = "pca"}.
+#' @param use.full.state logical. Use the full state-space (if available) for fitted values and residuals. This includes idiosyncratic state components when \code{idio.ar1 = TRUE}, so fitted values reflect the full observation equation and residuals measure what is left after both factor and idiosyncratic components. Set to \code{FALSE} to obtain factor-only fitted values and residuals. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
 #' @param \dots not used.
 #'
 #' @return A matrix of DFM residuals or fitted values. If \code{orig.format = TRUE} the format may be different, e.g. a data frame.
@@ -429,7 +432,7 @@ residuals.dfm <- function(object,
                           na.keep = TRUE,
                           use.full.state = TRUE, ...) {
   X <- object$X_imp
-  if(!(standardized && length(object[["e"]]))) {
+  if(!(standardized && length(object[["e"]]) && is_final_method(object, tolower(method)))) {
     X_pred <- predict_dfm_core(object, method, use.full.state = use.full.state)
     if(!standardized) {  # TODO: What if AR(1) resid available?
       stats <- attr(X, "stats")
@@ -930,7 +933,7 @@ as.data.frame.dfm_news_list <- function(x, ...) {
 #' @param h integer. The forecast horizon.
 #' @param method character. The factor estimates to use: one of \code{"qml"}, \code{"2s"} or \code{"pca"}.
 #' @param standardized logical. \code{FALSE} will return data forecasts on the original scale.
-#' @param use.full.state logical. Use the full state-space (if available) when computing residuals for optional residual forecasting. When \code{idio.ar1 = TRUE}, this yields residuals after both factor and idiosyncratic components; set to \code{FALSE} to use factor-only residuals. Falls back to the compact form if unavailable or if \code{method = "pca"}.
+#' @param use.full.state logical. Use the full state-space (if available) when computing residuals for optional residual forecasting. When \code{idio.ar1 = TRUE}, this yields residuals after both factor and idiosyncratic components; set to \code{FALSE} to use factor-only residuals. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
 #' @param resFUN an (optional) function to compute a univariate forecast of the residuals.
 #' The function needs to have a second argument providing the forecast horizon (\code{h}) and return a vector of forecasts. See Examples.
 #' @param resAC numeric. Threshold for residual autocorrelation to apply \code{resFUN}: only residual series where AC1 > resAC will be forecasted.
@@ -993,7 +996,7 @@ predict.dfm <- function(object,
               pca = object$F_pca, `2s` = object$F_2s, qml = object$F_qml,
               stop("Unkown method", method))
 
-  ss_full <- if(isTRUE(use.full.state) && method != "pca") object$ss_full else NULL
+  ss_full <- if(isTRUE(use.full.state) && is_final_method(object, method)) object$ss_full else NULL
   use_state_forecast <- !is.null(ss_full) &&
     !is.null(ss_full$A) && !is.null(ss_full$C) && !is.null(ss_full$F_smooth)
 

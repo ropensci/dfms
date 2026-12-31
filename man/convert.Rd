@@ -38,6 +38,8 @@ The DFM is defined by the state space model:
 }
 where \eqn{F_t} is the companion-form state vector of length \eqn{r \cdot p}
 and \eqn{A} is the companion transition matrix \eqn{[r \cdot p \times r \cdot p]}.
+Models with quarterly variables (\code{quarterly.vars}) or AR(1) errors (\code{idio.ar1 = TRUE})
+have a different state space form and are not supported.
 
 For \strong{dlm}: The system matrices map directly — \code{FF = C},
 \code{GG = A}, \code{V = R}, \code{W = Q}, with initial state \code{m0 = F[1,]}

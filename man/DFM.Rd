@@ -37,7 +37,7 @@ DFM(
 
 \item{rQ}{character. Restrictions on the state (transition) covariance matrix (Q).}
 
-\item{rR}{character. Restrictions on the observation (measurement) covariance matrix (R).}
+\item{rR}{character. Restrictions on the observation (measurement) covariance matrix (R). \code{"none"} is not available with the \code{"BM"} algorithm, i.e. with missing data, quarterly variables or AR(1) errors (see \code{em.method}).}
 
 \item{em.method}{character. The implementation of the Expectation Maximization Algorithm used. The options are:
 \tabular{llll}{
