@@ -503,14 +503,16 @@ DFM <- function(X, r, p = 1L, ...,
   if(is.na(BMl)) {
     # Better solution for system matrix estimation after Kalman Filtering and Smoothing?
     var <- .VAR(F_kal, p)
-    beta <- ainv(crossprod(F_kal)) %*% crossprod(F_kal, if(anymiss) replace(X_imp, W, 0) else X_imp) # good??
+    est <- two_step_loadings(X, X_imp, F_kal, if(MFl) (n-nq+1L):n)
+    beta <- est$beta
+    if(length(est$few)) warning("Fewer than 5*r+2 observations: loadings are estimated with imputed values for ", paste(Xnam[est$few], collapse = ", "))
     Q <- switch(rQi + 1L, diag(r),  diag(fvar(var$res)), cov(var$res))
     if(rRi) {
       if(idio.ar1) { # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
         e <- kfs_res$F_smooth[, -seq_len(rp), drop = FALSE]
         res_AC1 <- AC1(e, FALSE)
         res <- e[-1L, ] %-=% setop(e[-nrow(e), ], "*", res_AC1, rowwise = TRUE)
-      } else res <- X - F_kal %*% beta
+      } else res <- est$res
       R <- if(rRi == 2L) cov(res, use = "pairwise.complete.obs") else diag(fvar(res, na.rm = TRUE))
     } else R <- diag(n)
     ss_full <- dfm_build_ss_full_none(save.full.state, idio.ar1, MFl, init, var, beta, Q, R, r, p, n, kfs_res)

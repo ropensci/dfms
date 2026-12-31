@@ -1,3 +1,9 @@
+# dfms (development version)
+
+* `DFM(..., em.method = "none")` now estimates the loadings of series with missing values from the observed data points. Missing values were previously treated as zeros, which shrunk these loadings towards zero. In mixed-frequency models, the loadings of quarterly series are now estimated on the (1, 2, 3, 2, 1) weighted factors, consistent with `fitted()` and `residuals()` (#111). Series with fewer than `5*r+2` observations are estimated with imputed values, with a warning.
+
+* `summary()` now applies the (1, 2, 3, 2, 1) weights when computing the residuals and R-squared of quarterly series, which were understated before (#111). `fitted()` and `residuals()` with `use.full.state = FALSE` now return quarterly series in the right order if `quarterly.vars` is not in the order of the columns.
+
 # dfms 1.0.1
 
 * New function `convert()` to export `dfm` objects to `dlm` or `KFAS` state-space formats, enabling their forecasting, smoothing, and prediction-interval functionality. Thanks @kletts (#106).

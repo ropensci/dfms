@@ -87,6 +87,39 @@ ftailrev <- function(x, p) {n <- dim(x)[1L]; x[n:(n-p+1L),, drop = FALSE]}
   return(list(Y = Y, X = X, A = A, res = Y - X %*% A))
 }
 
+#' Loadings for the Two-Step Estimator
+#'
+#' Series-wise OLS of the data on the smoothed factors using observed values only. Quarterly series are
+#' regressed on the (1, 2, 3, 2, 1) weighted sum of current and lagged factors.
+#' @param X data matrix with missing values.
+#' @param X_imp imputed version of \code{X}, used if a quarterly series has too few observations.
+#' @param Fa matrix of factor estimates.
+#' @param qind indices of quarterly series, or \code{NULL}.
+#' @return A list with the r x n matrix of loadings \code{beta}, the matrix of residuals \code{res},
+#' and the indices \code{few} of series with too few observations for OLS.
+#' @noRd
+two_step_loadings <- function(X, X_imp, Fa, qind = NULL) {
+  beta <- ainv(crossprod(Fa)) %*% crossprod(Fa, X_imp)
+  if(length(qind)) Fq <- matrix(filter(Fa, c(1, 2, 3, 2, 1), sides = 1L), ncol = ncol(Fa)) # First 4 rows are NA
+  res <- X - Fa %*% beta
+  few <- NULL
+  for (i in union(which(colSums(is.na(X)) > 0), qind)) {
+    Fi <- if(i %in% qind) Fq else Fa
+    obs <- !is.na(X[, i]) & !is.na(Fi[, 1L])
+    x <- X[, i]
+    if(sum(obs) < 5L * ncol(Fa) + 2L) { # Too few observations for OLS, same minimum as in init_cond_MQ()
+      few <- c(few, i)
+      # Interpolation is reliable for quarterly series, but not for sparse monthly ones: use the mean (0) for them
+      x <- if(i %in% qind) X_imp[, i] else replace(x, is.na(x), 0)
+      obs <- !is.na(Fi[, 1L])
+    }
+    Fo <- Fi[obs, , drop = FALSE]
+    beta[, i] <- ainv(crossprod(Fo)) %*% crossprod(Fo, x[obs])
+    res[, i] <- X[, i] - Fi %*% beta[, i]
+  }
+  list(beta = beta, res = res, few = few)
+}
+
 # ginv <- MASS::ginv # use apinv
 
 

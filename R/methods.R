@@ -97,7 +97,7 @@ summary.dfm <- function(object, method = switch(object$em.method, none = "2s", "
   p <- dim(A)[2L] / r
   C <- object$C
   idio_ar1 <- !is.null(object$rho)
-  res <- if(idio_ar1) object[["e"]] else  X - tcrossprod(Fa, C)
+  res <- if(idio_ar1) object[["e"]] else X - predict_dfm_core(object, method, use.full.state = FALSE)
   anymissing <- object$anyNA
   if(!idio_ar1 && anymissing) res[attr(X, "missing")] <- NA
   rescov <- pwcov(res, use = if(!idio_ar1 && anymissing) "pairwise.complete.obs" else "everything", P = TRUE)
@@ -378,7 +378,7 @@ predict_dfm_core <- function(object, method, use.full.state = TRUE) {
                pca = object$F_pca, `2s` = object$F_2s, qml = object$F_qml,
                stop("Unkown method", method))
   if(is.null(object$quarterly.vars)) return(tcrossprod(Fa, object$C))
-  qind <- ckmatch(object$quarterly.vars, dimnames(object$C)[[1L]])
+  qind <- sort(ckmatch(object$quarterly.vars, dimnames(object$C)[[1L]])) # Order of columns in X
   res_m <- tcrossprod(Fa, object$C[-qind,, drop = FALSE])
   Fa_lags <- flag(Fa, 0:4, fill = 0, stubs = FALSE)
   Cq_lags <- object$C[qind, rep(1:ncol(Fa), each = 5), drop = FALSE] %r*% rep(c(1, 2, 3, 2, 1), ncol(Fa))
