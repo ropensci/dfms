@@ -508,12 +508,12 @@ DFM <- function(X, r, p = 1L, ...,
     beta <- est$beta
     if(length(est$few)) warning("Fewer than 5*r+2 observations: loadings are estimated with imputed values for ", paste(Xnam[est$few], collapse = ", "))
     Q <- switch(rQi + 1L, diag(r),  diag(fvar(var$res)), cov(var$res))
+    if(idio.ar1) { # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
+      e <- kfs_res$F_smooth[, -seq_len(rp), drop = FALSE]
+      res_AC1 <- AC1(e, FALSE)
+    }
     if(rRi) {
-      if(idio.ar1) { # If AR(1) residuals, need to estimate coefficient and clean residuals from autocorrelation
-        e <- kfs_res$F_smooth[, -seq_len(rp), drop = FALSE]
-        res_AC1 <- AC1(e, FALSE)
-        res <- e[-1L, ] %-=% setop(e[-nrow(e), ], "*", res_AC1, rowwise = TRUE)
-      } else res <- est$res
+      res <- if(idio.ar1) e[-1L, ] %-=% setop(e[-nrow(e), ], "*", res_AC1, rowwise = TRUE) else est$res
       R <- if(rRi == 2L) cov(res, use = "pairwise.complete.obs") else diag(fvar(res, na.rm = TRUE))
     } else R <- diag(n)
     ss_full <- dfm_build_ss_full_none(save.full.state, idio.ar1, MFl, init, var, beta, Q, R, r, p, n, kfs_res)
