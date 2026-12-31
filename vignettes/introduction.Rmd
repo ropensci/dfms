@@ -369,7 +369,7 @@ BM14_diff <- merge(BM14_M_diff, BM14_Q_diff)
 
 # Estimating the model with 5 factors and 3 lags using BM14's EM algorithm
 model_mq <- DFM(BM14_diff, r = 5, p = 3, quarterly.vars = colnames(BM14_Q))
-#> Converged after 37 iterations.
+#> Converged after 38 iterations.
 print(model_mq)
 #> Mixed Frequency Dynamic Factor Model
 #> n = 101, nm = 92, nq = 9, T = 356, r = 5, p = 3
@@ -377,15 +377,15 @@ print(model_mq)
 #>
 #> Factor Transition Matrix [A]
 #>      L1.f1   L1.f2   L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4
-#> f1  0.4709 -0.3687  0.5426 -0.4730  0.3743 -0.0203  0.1879 -0.2311 -0.0925
-#> f2 -0.1212  0.4492 -0.1147 -0.0525  0.1262  0.0754 -0.0213  0.0121 -0.0806
-#> f3  0.2299  0.0745  0.3634  0.0697 -0.1340 -0.0857 -0.0416 -0.2079  0.1617
-#> f4 -0.2940 -0.1248  0.0985 -0.1310  0.4220  0.0427 -0.0810  0.0009 -0.1230
+#> f1  0.4709 -0.3687  0.5429 -0.4733  0.3749 -0.0219  0.1879 -0.2321 -0.0908
+#> f2 -0.1220  0.4502 -0.1154 -0.0533  0.1267  0.0760 -0.0222  0.0134 -0.0812
+#> f3  0.2307  0.0733  0.3639  0.0700 -0.1341 -0.0861 -0.0411 -0.2088  0.1626
+#> f4 -0.2945 -0.1241  0.0982 -0.1311  0.4218  0.0420 -0.0821  0.0012 -0.1223
 #>      L2.f5   L3.f1   L3.f2   L3.f3   L3.f4   L3.f5
-#> f1  0.2220  0.2385 -0.0199 -0.0118  0.0206  0.1173
-#> f2  0.1111  0.1521  0.2563  0.0894 -0.1028  0.0628
-#> f3 -0.0285 -0.0405 -0.1038  0.1120  0.1288 -0.0749
-#> f4  0.1393  0.0537 -0.0723 -0.0377  0.0944 -0.0401
+#> f1  0.2208  0.2400 -0.0191 -0.0135  0.0222  0.1192
+#> f2  0.1120  0.1520  0.2560  0.0902 -0.1030  0.0622
+#> f3 -0.0294 -0.0405 -0.1029  0.1105  0.1294 -0.0740
+#> f4  0.1399  0.0546 -0.0719 -0.0375  0.0937 -0.0392
 #>  [ reached 'max' / getOption("max.print") -- omitted 1 row ]
 plot(model_mq)
 ```
@@ -411,19 +411,19 @@ print(model_mq_ar1)
 #> Mixed Frequency Dynamic Factor Model
 #> n = 48, nm = 39, nq = 9, T = 356, r = 5, p = 3
 #> %NA = 32.6135, %NAm = 24.0781
-#>    with AR(1) errors: mean(abs(rho)) = 0.251
+#>    with AR(1) errors: mean(abs(rho)) = 0.247
 #>
 #> Factor Transition Matrix [A]
 #>      L1.f1   L1.f2  L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4
-#> f1  1.3512 -0.5561 0.2034 -0.5571  0.1611 -0.5726  0.6432  0.1427  0.1538
-#> f2 -0.0465  0.3671 0.1747 -0.2629  0.1045 -0.0390  0.0748  0.0160  0.0166
-#> f3 -0.3461  0.3638 0.3055  0.3396 -0.1658  1.2142 -1.0628 -0.0664 -0.4737
-#> f4  0.2260 -0.1175 0.2153 -0.0133 -0.3084 -0.3767  0.2899 -0.0446 -0.0571
-#>      L2.f5   L3.f1   L3.f2   L3.f3   L3.f4   L3.f5
-#> f1 -0.1533  0.0560 -0.0682 -0.0849 -0.0338 -0.0909
-#> f2  0.0079 -0.1538  0.3080 -0.0539  0.1433 -0.1689
-#> f3 -0.1225 -0.9321  0.6032  0.2197  0.0080 -0.1668
-#> f4 -0.0916  0.1063 -0.0280 -0.0974  0.1520  0.1165
+#> f1  1.5186 -0.7999 0.2552 -0.7695 -0.1604 -0.7616  0.7527  0.1218  0.1688
+#> f2  0.0018  0.3844 0.1874 -0.2354  0.1059 -0.0864  0.0576 -0.0027 -0.0258
+#> f3 -0.4201  0.4047 0.3038  0.3127  0.0308  1.4887 -1.2844 -0.0799 -0.6478
+#> f4  0.4876 -0.4029 0.2275 -0.1861 -0.4214 -0.9277  0.7572 -0.0404  0.1643
+#>      L2.f5   L3.f1   L3.f2   L3.f3  L3.f4   L3.f5
+#> f1 -0.0142  0.0314  0.0441 -0.0491 0.0150  0.0036
+#> f2  0.0499 -0.1470  0.3311 -0.0068 0.1655 -0.1151
+#> f3 -0.2984 -1.1329  0.8080  0.1627 0.2024 -0.0251
+#> f4  0.0514  0.3646 -0.1696 -0.0410 0.0556  0.1184
 #>  [ reached 'max' / getOption("max.print") -- omitted 1 row ]
 ```
 
@@ -434,16 +434,16 @@ The estimated AR(1) coefficients ($\rho$) for each series are stored in the `rho
 # AR(1) coefficients for the first 10 series
 head(model_mq_ar1$rho, 10)
 #>       ip_tot_cstr         ip_constr       ip_im_goods        ip_capital
-#>        -0.4886563        -0.3841221        -0.2712078        -0.3688360
+#>        -0.5374933        -0.3911074        -0.2070802        -0.3878447
 #>         ip_d_cstr        ip_nd_cons             ip_en          new_cars
-#>        -0.2384306        -0.2940985        -0.3201361        -0.4212033
+#>        -0.2049322        -0.2939753        -0.3265122        -0.4278885
 #>            orders ret_turnover_defl
-#>        -0.4114156        -0.4948390
+#>        -0.4267051        -0.5019274
 
 # Summary of AR(1) coefficients
 summary(model_mq_ar1$rho)
 #>     Min.  1st Qu.   Median     Mean  3rd Qu.     Max.
-#> -0.59266 -0.28536 -0.13905 -0.08599  0.16043  0.68211
+#> -0.57044 -0.32724 -0.13327 -0.11652  0.06208  0.53184
 ```
 
 The estimated observation errors are available in the `e` element.
@@ -535,29 +535,29 @@ print(news_gdp)
 #> DFM News
 #> Target variable: gdp
 #> Target time: 356
-#> Old forecast: 0.0025
-#> New forecast: 0.0027
+#> Old forecast: 0.0064
+#> New forecast: 0.0066
 #> Revision: 2e-04
 #> Standardized: FALSE
 # Verifying the news decomposition
 na.omit(news_gdp$news_df) |>
   transform(test1 = news - (actual - forecast), test2 = impact - news * gain)
-#>               series       actual     forecast          news          gain
-#> 8           new_cars -0.008605272 -0.005134817  -0.003470456  9.720568e-04
-#> 11   ecs_ec_sent_ind  2.000000000  1.956439398   0.043560602  2.331679e-05
-#> 13  ecs_ind_prod_exp  0.500000000  2.593224043  -2.093224043 -3.758942e-05
-#> 14  ecs_ind_x_orders  1.500000000  0.871046905   0.628953095  5.112331e-05
-#> 16     ecs_cons_conf  3.000000000  1.503682931   1.496317069  2.595310e-05
-#> 20 ecs_serv_empl_exp  1.399999619  0.685410047   0.714589572  1.587865e-05
-#> 28   us_ip_manuf_exp -7.000000000  6.311429464 -13.311429464 -4.610824e-06
-#>         gain_std        impact test1 test2
-#> 8   4.890295e-05 -3.373480e-06     0     0
-#> 11  3.959566e-05  1.015694e-06     0     0
-#> 13 -8.251101e-05  7.868307e-05     0     0
-#> 14  1.252187e-04  3.215416e-05     0     0
-#> 16  3.858735e-05  3.883407e-05     0     0
-#> 20  4.080382e-05  1.134672e-05     0     0
-#> 28 -3.986309e-05  6.137666e-05     0     0
+#>               series       actual    forecast        news          gain
+#> 8           new_cars -0.008605272 0.009574831  -0.0181801  3.848374e-03
+#> 11   ecs_ec_sent_ind  2.000000000 1.686095220   0.3139048  2.086207e-05
+#> 13  ecs_ind_prod_exp  0.500000000 2.147085315  -1.6470853 -7.758113e-05
+#> 14  ecs_ind_x_orders  1.500000000 0.924206409   0.5757936  4.800272e-05
+#> 16     ecs_cons_conf  3.000000000 1.353536722   1.6464633  6.193533e-05
+#> 20 ecs_serv_empl_exp  1.399999619 1.040844102   0.3591555  2.986026e-05
+#> 28   us_ip_manuf_exp -7.000000000 3.543888106 -10.5438881 -1.000615e-05
+#>         gain_std        impact test1         test2
+#> 8   1.936069e-04 -6.996384e-05     0  0.000000e+00
+#> 11  3.542714e-05  6.548703e-06     0 -8.470329e-22
+#> 13 -1.702952e-04  1.277827e-04     0  0.000000e+00
+#> 14  1.175753e-04  2.763966e-05     0  0.000000e+00
+#> 16  9.208612e-05  1.019743e-04     0 -1.355253e-20
+#> 20  7.673277e-05  1.072448e-05     0  0.000000e+00
+#> 28 -8.650866e-05  1.055038e-04     0  0.000000e+00
 #>  [ reached 'max' / getOption("max.print") -- omitted 3 rows ]
 
 # Now computing news for all quarterly variables
@@ -568,31 +568,31 @@ print(news_qvars)
 #> Targets: 9
 #> Standardized: FALSE
 #>               y_old   y_new revision
-#> gdp          0.0025  0.0027   0.0002
-#> priv_cons    0.0002  0.0004   0.0002
-#> invest      -0.0068 -0.0062   0.0006
-#> export       0.0113  0.0116   0.0003
-#> import      -0.0028 -0.0023   0.0005
-#> empl        -0.0033 -0.0032   0.0002
-#> prductivity  0.5422  0.5504   0.0082
-#> capacity    -0.8002 -0.8000   0.0002
-#> gdp_us       0.0078  0.0076  -0.0001
+#> gdp          0.0064  0.0066   0.0002
+#> priv_cons    0.0042  0.0044   0.0002
+#> invest       0.0013  0.0018   0.0005
+#> export       0.0258  0.0264   0.0006
+#> import       0.0070  0.0075   0.0006
+#> empl        -0.0034 -0.0033   0.0001
+#> prductivity  0.7829  0.7992   0.0163
+#> capacity    -0.8000 -0.8000   0.0000
+#> gdp_us       0.0118  0.0118   0.0000
 # Data frame with details
 as.data.frame(news_qvars) |> na.omit() |> head()
-#>    target            series       actual     forecast         news
-#> 8     gdp          new_cars -0.008605272 -0.005134817 -0.003470456
-#> 11    gdp   ecs_ec_sent_ind  2.000000000  1.956439398  0.043560602
-#> 13    gdp  ecs_ind_prod_exp  0.500000000  2.593224043 -2.093224043
-#> 14    gdp  ecs_ind_x_orders  1.500000000  0.871046905  0.628953095
-#> 16    gdp     ecs_cons_conf  3.000000000  1.503682931  1.496317069
-#> 20    gdp ecs_serv_empl_exp  1.399999619  0.685410047  0.714589572
-#>             gain      gain_std        impact
-#> 8   9.720568e-04  4.890295e-05 -3.373480e-06
-#> 11  2.331679e-05  3.959566e-05  1.015694e-06
-#> 13 -3.758942e-05 -8.251101e-05  7.868307e-05
-#> 14  5.112331e-05  1.252187e-04  3.215416e-05
-#> 16  2.595310e-05  3.858735e-05  3.883407e-05
-#> 20  1.587865e-05  4.080382e-05  1.134672e-05
+#>    target            series       actual    forecast       news          gain
+#> 8     gdp          new_cars -0.008605272 0.009574831 -0.0181801  3.848374e-03
+#> 11    gdp   ecs_ec_sent_ind  2.000000000 1.686095220  0.3139048  2.086207e-05
+#> 13    gdp  ecs_ind_prod_exp  0.500000000 2.147085315 -1.6470853 -7.758113e-05
+#> 14    gdp  ecs_ind_x_orders  1.500000000 0.924206409  0.5757936  4.800272e-05
+#> 16    gdp     ecs_cons_conf  3.000000000 1.353536722  1.6464633  6.193533e-05
+#> 20    gdp ecs_serv_empl_exp  1.399999619 1.040844102  0.3591555  2.986026e-05
+#>         gain_std        impact
+#> 8   1.936069e-04 -6.996384e-05
+#> 11  3.542714e-05  6.548703e-06
+#> 13 -1.702952e-04  1.277827e-04
+#> 14  1.175753e-04  2.763966e-05
+#> 16  9.208612e-05  1.019743e-04
+#> 20  7.673277e-05  1.072448e-05
 ```
 
 Apart from the overall forecast revision, the `news()` function measures, for each series, the impact on the revision, which is a function of the news (innovation) multiplied by the gain (weight). The formula `impact` $=$ `news` $\times$ `gain` always holds, and `news` $=$ `actual` $-$ `forecast` holds if there is only one change to the series between vintages.
