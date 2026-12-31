@@ -14,6 +14,8 @@
 
 * `DFM(..., rR = "none")` now gives an error if the BM algorithm is used (missing data, `quarterly.vars` or `em.method = "BM"`), where it did not produce a valid covariance matrix (#111).
 
+* Fixed `DFM(..., idio.ar1 = TRUE, rR = "identity")`, which failed with `object 'res_AC1' not found`. The AR(1) coefficients are estimated as usual and only the error variances are fixed at 1 (#111).
+
 # dfms 1.0.1
 
 * New function `convert()` to export `dfm` objects to `dlm` or `KFAS` state-space formats, enabling their forecasting, smoothing, and prediction-interval functionality. Thanks @kletts (#106).
