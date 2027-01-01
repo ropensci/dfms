@@ -6,7 +6,7 @@ This release corrects several computations, following a scientific review of the
 
 * Fixed mixed-frequency estimation without AR(1) errors (`quarterly.vars` with `idio.ar1 = FALSE`): the lagged quarterly error states did not shift in the transition matrix, so the (1, 2, 3, 2, 1) aggregation of quarterly errors was not applied and their variance was strongly overestimated. The initial quarterly error variance is now also divided by 19, as in the original code of Banbura and Modugno (2014). Estimates from such models will change. Thanks @charlescoverdale for reporting (#111).
 
-* The EM update of quarterly loadings in mixed-frequency models without AR(1) errors is now an exact M-step, so the likelihood does not decrease. Estimates change slightly. Thanks @charlescoverdale (#111, #113).
+* The EM update of quarterly loadings in mixed-frequency models without AR(1) errors is now an exact M-step, so the likelihood does not decrease. It includes the months before the sample that the first quarterly values depend on. Estimates change slightly. Thanks @charlescoverdale (#111, #113, #115).
 
 * The loadings of models with AR(1) errors (`idio.ar1 = TRUE`) are now estimated. In the algorithm of Banbura and Modugno (2014), they practically remain at their starting values from PCA. `DFM()` now uses an exact M-step for the same model, which reaches a clearly higher likelihood. For quarterly series, it includes the months before the sample, as pointed out by @charlescoverdale (#111). In simulations with 8-25 series, the error in the estimated common component fell by 23-32%, whereas the average accuracy of one-step-ahead forecasts did not change. See `?DFM`.
 

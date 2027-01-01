@@ -43,3 +43,27 @@ test_that("EM likelihood of the MQ model does not decrease in short samples", {
     }
   }
 })
+
+test_that("EM likelihood of the MQ model does not decrease when quarterly data start in the first month", {
+  # The first quarterly values then depend on three months before the sample, i.e., on the initial state
+  r <- 2L; n <- 6L; nm <- 4L
+  for (seed in c(2, 13)) {
+    set.seed(seed)
+    X <- sim_MQ(TT = 48)[-(1:2), ]
+    par <- DFM(X, r = r, p = 1, quarterly.vars = c("q1", "q2"), em.method = "none")$ss_full
+    # Start from quarterly loadings that are far from the optimum
+    set.seed(seed)
+    par$C[5:6, 1:(5*r)] <- kronecker(t(c(1, 2, 3, 2, 1)), matrix(rnorm(2*r, 0, 0.6), 2))
+    X <- scale(X)
+    W <- is.na(X)
+    dnkron <- matrix(1, r, r) %x% diag(nm)
+    loglik <- numeric(60)
+    for (i in seq_along(loglik)) {
+      par <- EMstepBMMQ(X, par$A, par$C, par$Q, par$R, par$F_0, par$P_0, XW0 = replace(X, W, 0), NW = !W,
+                        dgind = 0:(n-1) * n + 1:n, dnkron = dnkron, dnkron_ind = which(dnkron == 1),
+                        r = r, p = 1L, n = n, nq = 2L, sr = 1:r, TT = nrow(X), rQi = 2L, rRi = 1L)
+      loglik[i] <- par$loglik
+    }
+    expect_gt(min(diff(loglik)), -1e-8)
+  }
+})
