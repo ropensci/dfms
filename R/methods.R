@@ -678,14 +678,11 @@ news.dfm <- function(object,
   n_news <- nrow(rel)
 
   # Pre-compute KFS results and shared matrices
+  Res_old <- dfm_news_kfs(X_old, state, h_fcst)
+  Res_new <- dfm_news_kfs(X_new, state, h_fcst)
   if(n_news > 0L) {
     t_miss <- rel[, 1L]
     v_miss <- rel[, 2L]
-    lag <- t_state - t_miss
-    k <- as.integer(max(c(abs(lag), max(lag) - min(lag))))
-
-    Res_old <- dfm_news_kfs(X_old, state, k, h_fcst)
-    Res_new <- dfm_news_kfs(X_new, state, 0L, h_fcst)
 
     # Pre-compute innovations
     innov <- numeric(n_news)
@@ -693,37 +690,37 @@ news.dfm <- function(object,
       innov[i] <- X_new[t_miss[i], v_miss[i]] - Res_old$X_sm[t_miss[i], v_miss[i]]
     }
 
-    # Pre-compute P1 (r x n_news)
-    P <- Res_old$P
-    state_dim <- Res_old$state_dim
-    C_use <- Res_old$C
-    R_use <- Res_old$R
-    P1 <- matrix(0, state_dim, n_news)
-    for(i in seq_len(n_news)) {
-      h <- abs(t_state - t_miss[i])
-      m <- max(t_miss[i], t_state)
-      idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-      Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-      if(t_miss[i] > t_state) Pp <- t(Pp)
-      P1[, i] <- Pp %*% t(C_use[v_miss[i], , drop = FALSE])
+    # Pre-compute the covariances of the target state (P1) and of the releases (P2) with the releases.
+    # Going back in time from the last period needed, Cov(F(t), F(s)) = J(t) Cov(F(t+1), F(s)) for t < s, where J(t) is the smoother gain.
+    C_use <- state$C
+    C_rel <- t(C_use[v_miss, , drop = FALSE])
+    state_dim <- nrow(C_rel)
+    V_state <- matrix(0, state_dim, state_dim)  # Cov(F(t), F(t_state))
+    V_rel <- P1 <- matrix(0, state_dim, n_news) # Cov(F(t), C F(t_miss))
+    P2 <- matrix(0, n_news, n_news)
+    t_last <- max(t_state, t_miss)
+    for(t in t_last:min(t_state, t_miss)) {
+      if(t < t_last) {
+        J <- tcrossprod(Res_old$P[, , t], state$A) %*% ainv(as.matrix(Res_old$P_pred[, , t + 1L]))
+        V_state <- J %*% V_state
+        V_rel <- J %*% V_rel
+      }
+      i <- which(t_miss == t)
+      j <- which(t_miss >= t)
+      C_i <- C_rel[, i, drop = FALSE]
+      V_rel[, i] <- Res_old$P_smooth[, , t] %*% C_i
+      if(t == t_state) {
+        V_state[] <- Res_old$P_smooth[, , t]
+        P1 <- V_rel
+      } else if(t < t_state) P1[, i] <- crossprod(V_state, C_i)
+      P2[i, j] <- crossprod(C_i, V_rel[, j, drop = FALSE])
+      P2[j, i] <- t(P2[i, j])
     }
     for(i in seq_len(h_fcst)) P1 <- state$A %*% P1
 
-    # Pre-compute P2 with symmetry optimization (upper triangle only)
-    P2 <- matrix(0, n_news, n_news)
-    for(i in seq_len(n_news)) {
-      for(j in i:n_news) {
-        h <- abs(lag[i] - lag[j])
-        m <- max(t_miss[i], t_miss[j])
-        idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-        Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-        if(t_miss[j] > t_miss[i]) Pp <- t(Pp)
-        WW <- if(v_miss[i] == v_miss[j] && t_miss[i] != t_miss[j]) 0 else R_use[v_miss[i], v_miss[j]]
-        P2[i, j] <- drop(C_use[v_miss[i], , drop = FALSE] %*% Pp %*% t(C_use[v_miss[j], , drop = FALSE])) + WW
-      }
-    }
-    # Mirror to lower triangle (P2 is symmetric)
-    P2[lower.tri(P2)] <- t(P2)[lower.tri(P2)]
+    R_rel <- state$R[v_miss, v_miss]
+    R_rel[outer(v_miss, v_miss, "==") & outer(t_miss, t_miss, "!=")] <- 0
+    P2 <- P2 + R_rel
 
     if(qr(P2)$rank < n_news) stop("P2 is singular; cannot compute news weights")
 
@@ -736,11 +733,6 @@ news.dfm <- function(object,
       actual[v_miss[i]] <- X_new[t_miss[i], v_miss[i]]
       forecast[v_miss[i]] <- Res_old$X_sm[t_miss[i], v_miss[i]]
     }
-
-  } else {
-    # No new releases
-    Res_old <- dfm_news_kfs(X_old, state, 0L, h_fcst)
-    Res_new <- dfm_news_kfs(X_new, state, 0L, h_fcst)
   }
 
   # Inner function: now only computes target-specific outputs

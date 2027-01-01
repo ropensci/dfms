@@ -32,6 +32,8 @@ This release corrects several computations, following a scientific review of the
 
 * `news()` now also decomposes revisions of true forecasts: `t.fcst` can be after the end of the sample, for all model types. The run time does not depend on the forecast horizon. The new vintage can now have more periods than the old one. If `DFM()` removed empty periods at the end of the old vintage and `comparison` is a dataset, releases in these periods are no longer ignored.
 
+* `news()` is much faster (about 9 times for the medium mixed-frequency model of Banbura and Modugno (2014)) and its memory use no longer increases with the distance between the target period and the releases, which could require many gigabytes. Results are the same up to numerical precision.
+
 * `convert(..., to = "KFAS")` now passes missing values on as missing, as documented. Before, the imputed values were treated as observed data, which affected smoothed factors, forecasts and prediction intervals. Models with `quarterly.vars` or `idio.ar1 = TRUE` were not converted correctly and now give an error (#111). Two-Step models (`em.method = "none"`) can now be converted.
 
 * The log-likelihood now only counts observed data points in its constant term, and can no longer overflow with several hundred series, in which case the EM algorithm did not converge.

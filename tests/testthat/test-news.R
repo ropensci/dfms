@@ -492,3 +492,30 @@ test_that("news works if the new vintage has additional periods", {
   # Vintages that are not aligned give a warning
   expect_warning(val(old_rm, new), "revised")
 })
+
+test_that("news gains are exact if releases are far from the target and from each other", {
+  for(mq in c(FALSE, TRUE)) {
+    v <- sim_vintages(mq = mq)
+    TT <- nrow(v$new)
+    v$new[c(19L, 35L), "m5"] <- v$old[c(19L, 35L), "m5"] <- NA # Targets before and within the gap
+    v$old[21:50, "m4"] <- NA # Gap that is filled in the new vintage
+    for(ar1 in c(FALSE, TRUE)) {
+      fit <- function(X) suppressMessages(DFM(X, r = 1, p = 1, idio.ar1 = ar1, quarterly.vars = if(mq) c("q1", "q2")))
+      old <- fit(v$old)
+      new <- fit(v$new)
+      for(tt in c(19L, 35L, TT, TT + 3L)) {
+        res <- news(old, new, t.fcst = tt, target.vars = "m5", standardized = TRUE)
+        revision <- unname(res$y_new - res$y_old)
+        expect_true(abs(revision) > 1e-5)
+        expect_equal(sum(res$news_df$impact), revision, tolerance = 1e-8)
+        # The gain is the change in the new forecast if the release changes by 1
+        for(s in c("m1", "m3", if(mq) "q1")) {
+          new_s <- new
+          new_s$X_imp[TT, s] <- new_s$X_imp[TT, s] + 1
+          y_new_s <- news(old, new_s, t.fcst = tt, target.vars = "m5", standardized = TRUE)$y_new
+          expect_equal(res$news_df$gain[res$news_df$series == s], unname(y_new_s - res$y_new), tolerance = 1e-6)
+        }
+      }
+    }
+  }
+})

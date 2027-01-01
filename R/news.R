@@ -31,7 +31,7 @@ dfm_news_state <- function(dfm, require_full = FALSE) {
   list(A = A_state, C = C_state, Q = Q_state, R = R, F_0 = F_0, P_0 = P_0)
 }
 
-dfm_news_kfs <- function(X, state, k, h) {
+dfm_news_kfs <- function(X, state, h) {
   A <- state$A
   C <- state$C
   Q <- state$Q
@@ -50,37 +50,18 @@ dfm_news_kfs <- function(X, state, k, h) {
   if(nrow(P_0) != state_dim || ncol(P_0) != state_dim) stop("state initial covariance has incompatible dimensions")
   if(nrow(C) != ncol(X)) stop("state observation matrix has incompatible dimensions")
 
-  if(k > 0L) {
-    aug_dim <- state_dim * (k + 1L)
-    A_aug <- matrix(0, aug_dim, aug_dim)
-    A_aug[1:state_dim, 1:state_dim] <- A
-    A_aug[(state_dim + 1L):aug_dim, 1:(k * state_dim)] <- diag(k * state_dim)
-
-    C_aug <- cbind(C, matrix(0, nrow(C), aug_dim - state_dim))
-    Q_aug <- matrix(0, aug_dim, aug_dim)
-    Q_aug[1:state_dim, 1:state_dim] <- Q
-
-    F_0 <- c(F_0, rep(0, aug_dim - state_dim))
-    P_0 <- rbind(cbind(P_0, matrix(0, state_dim, aug_dim - state_dim)),
-                 matrix(0, aug_dim - state_dim, aug_dim))
-    diag(P_0)[(state_dim + 1L):aug_dim] <- 1e-8
-  } else {
-    A_aug <- A
-    C_aug <- C
-    Q_aug <- Q
-  }
   # Stabilize Q if singular (zero variance states)
-  if(any(diag(Q_aug) == 0)) {
-    diag(Q_aug)[diag(Q_aug) == 0] <- 1e-8
+  if(any(diag(Q) == 0)) {
+    diag(Q)[diag(Q) == 0] <- 1e-8
   }
 
-  kfs_res <- SKFS(X, A_aug, C_aug, Q_aug, R, F_0, P_0, FALSE)
+  kfs_res <- SKFS(X, A, C, Q, R, F_0, P_0, FALSE)
 
-  F_sm <- kfs_res$F_smooth[, 1:state_dim, drop = FALSE]
+  F_sm <- kfs_res$F_smooth
   # Forecasts for h periods after the end of the sample, as in predict.dfm()
   for(i in seq_len(h)) F_sm <- rbind(F_sm, drop(A %*% F_sm[nrow(F_sm), ]))
-  X_sm <- tcrossprod(F_sm, C)
-  list(X_sm = X_sm, P = kfs_res$P_smooth, C = C, R = R, state_dim = state_dim)
+  kfs_res$X_sm <- tcrossprod(F_sm, C)
+  kfs_res
 }
 
 dfm_news_restore_missing <- function(X) {
