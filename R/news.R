@@ -31,7 +31,7 @@ dfm_news_state <- function(dfm, require_full = FALSE) {
   list(A = A_state, C = C_state, Q = Q_state, R = R, F_0 = F_0, P_0 = P_0)
 }
 
-dfm_news_kfs <- function(X, state, k) {
+dfm_news_kfs <- function(X, state, k, h) {
   A <- state$A
   C <- state$C
   Q <- state$Q
@@ -77,6 +77,8 @@ dfm_news_kfs <- function(X, state, k) {
   kfs_res <- SKFS(X, A_aug, C_aug, Q_aug, R, F_0, P_0, FALSE)
 
   F_sm <- kfs_res$F_smooth[, 1:state_dim, drop = FALSE]
+  # Forecasts for h periods after the end of the sample, as in predict.dfm()
+  for(i in seq_len(h)) F_sm <- rbind(F_sm, drop(A %*% F_sm[nrow(F_sm), ]))
   X_sm <- tcrossprod(F_sm, C)
   list(X_sm = X_sm, P = kfs_res$P_smooth, C = C, R = R, state_dim = state_dim)
 }
