@@ -1,12 +1,4 @@
 
-dfm_news_stationary_cov <- function(A, Q) {
-  rp <- nrow(A)
-  M <- diag(rp^2) - kronecker(A, A)
-  P_0 <- ainv(M) %*% unattrib(Q)
-  dim(P_0) <- c(rp, rp)
-  P_0
-}
-
 dfm_news_state <- function(dfm, require_full = FALSE) {
   ss_full <- dfm[["ss_full"]]
   if(!is.null(ss_full)) {
@@ -35,7 +27,7 @@ dfm_news_state <- function(dfm, require_full = FALSE) {
   Q_state <- matrix(0, rp, rp)
   Q_state[1:r, 1:r] <- Q
   F_0 <- rep(0, rp)
-  P_0 <- dfm_news_stationary_cov(A_state, Q_state)
+  P_0 <- stationary_cov(A_state, Q_state)
   list(A = A_state, C = C_state, Q = Q_state, R = R, F_0 = F_0, P_0 = P_0)
 }
 

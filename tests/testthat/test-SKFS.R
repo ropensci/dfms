@@ -73,3 +73,17 @@ test_that("smoothed states and covariances are those of the joint normal distrib
     expect_equal(ks$PPm_smooth[, , t], V[i(t), i(t - 1)]) # Cov(z_t, z_t-1)
   }
 })
+
+test_that("the initial state covariance solves V = A V A' + Q", {
+  set.seed(5)
+  k <- 6
+  lag <- cbind(rbind(0, diag(k / 2 - 1)), 0) # Lagged states only
+  Q <- diag(c(1, 0.5, 2, 0.1, 1e-6, 1e-6)); Q[1, 2] <- Q[2, 1] <- 0.3
+  for(root in c(0.5, 0.99, 1.05)) { # The last one is not stationary
+    A <- matrix(rnorm(9), 3); A <- root * A / max(Mod(eigen(A)$values))
+    A <- rbind(cbind(A, matrix(0, 3, 3)), cbind(matrix(0, 3, 3), lag))
+    V <- dfms:::stationary_cov(A, Q)
+    expect_equal(V, A %*% V %*% t(A) + Q)
+    expect_equal(c(V), c(solve(diag(k^2) - A %x% A, c(Q))))
+  }
+})

@@ -36,7 +36,7 @@ This release corrects several computations, following a scientific review of the
 
 ## Other changes
 
-* Models with AR(1) errors are estimated more than twice as fast, mainly through a faster Kalman smoother (`SKFS()`). Other models also gain, especially mixed-frequency models. The results are the same.
+* Mixed-frequency models and models with AR(1) errors are estimated more than twice as fast, through a faster Kalman smoother (`SKFS()`) and a faster computation of the initial state covariance, which required inverting a very large matrix with many states. The results are the same.
 
 * `DFM(..., rR = "none")` now gives an error if the BM algorithm is used (missing data, `quarterly.vars` or `em.method = "BM"`), where it did not produce a valid covariance matrix (#111).
 

@@ -1,4 +1,21 @@
 
+# Unconditional state covariance V = A V A' + Q = Q + A Q A' + A^2 Q A^2' + ..., where each step doubles the number of terms
+stationary_cov <- function(A, Q) {
+  V <- Q
+  B <- unname(A)
+  for (i in 1:50) {
+    V_new <- V + B %*% tcrossprod(V, B)
+    if(!all(is.finite(V_new))) break
+    if(identical(V_new, V)) return(V)
+    V <- V_new
+    B <- B %*% B
+  }
+  # The sum does not converge if A is not stationary: solve the equation directly (slow with many states)
+  V <- ainv(diag(nrow(A)^2) - kronecker(A, A)) %*% unattrib(Q)
+  dim(V) <- dim(Q)
+  V
+}
+
 init_cond <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi) {
   rp <- r * p
   sr <- seq_len(r)
@@ -22,8 +39,7 @@ init_cond <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi) {
   # Initial state and state covariance (P) ------------
   F_0 <- if(isTRUE(BMl)) rep(0, rp) else var$X[1L, ] # BM14 uses zeros, DGR12 uses the first row of PC's. Both give more or less the same...
   # Kalman gain is normally A %*% t(A) + Q, but here A is somewhat tricky...
-  P_0 <- ainv(diag(rp^2) - kronecker(A,A)) %*% unattrib(Q)
-  dim(P_0) <- c(rp, rp)
+  P_0 <- stationary_cov(A, Q)
 
   return(list(A = A, C = C, Q = Q, R = R, F_0 = F_0, P_0 = P_0))
 }
@@ -59,8 +75,7 @@ init_cond_idio_ar1 <- function(X, F_pc, v, n, r, p, BMl, rRi, rQi, anymiss) {
   # BM14 uses zeros, DGR12 uses the first row of PC's. Both give more or less the same...
   F_0 <- c(if(isTRUE(BMl)) rep(0, rp) else var$X[1L, ], rep(0, n))
   # Kalman gain is normally A %*% t(A) + Q, but here A is somewhat tricky...
-  tmp = A[srp, srp, drop = FALSE]
-  P_0[srp, srp] <- ainv(diag(rp^2) - kronecker(tmp, tmp)) %*% unattrib(Q[srp, srp, drop = FALSE])
+  P_0[srp, srp] <- stationary_cov(A[srp, srp, drop = FALSE], Q[srp, srp, drop = FALSE])
   P_0[end, end] <- diag(1/(1-res_AC1^2) * diag(R))
   if(rRi == 2L) R <- diag(n)
   diag(R) <- kappa # The actual observation covariance is a very small fixed number
@@ -142,11 +157,7 @@ init_cond_MQ <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi) {
   # Initial state and state covariance (P) ------------
   F_0 <- rep(0, rpC5nq) # BM14 uses zeros, DGR12 uses the first row of PC's. Both give more or less the same...
   # Kalman gain is normally A %*% t(A) + Q, but here A is somewhat tricky...
-  # A_sparse <- as(A, "sparseMatrix")
-  # M_sparse <- diag(rpC5nq^2) - kronecker(A_sparse, A_sparse) + 1e-6
-  # P_0 <- solve(M_sparse) %*% unattrib(Q)
-  P_0 <- ainv(diag(rpC5nq^2) - kronecker(A, A)) %*% unattrib(Q)
-  dim(P_0) <- c(rpC5nq, rpC5nq)
+  P_0 <- stationary_cov(A, Q)
 
   return(list(A = A, C = C, Q = Q, R = R, F_0 = F_0, P_0 = P_0))
 }
@@ -290,9 +301,7 @@ init_cond_MQ_idio <- function(X, X_imp, F_pc, v, n, r, p, TT, nq, rRi, rQi, anym
 
   # P_0 factor block: stationary VAR covariance
   srpC <- seq_len(rpC)
-  tmp_A <- A[srpC, srpC, drop = FALSE]
-  P_0_factors <- ainv(diag(rpC^2) - kronecker(tmp_A, tmp_A)) %*% unattrib(Q[srpC, srpC, drop = FALSE])
-  dim(P_0_factors) <- c(rpC, rpC)
+  P_0_factors <- stationary_cov(A[srpC, srpC, drop = FALSE], Q[srpC, srpC, drop = FALSE])
 
   # P_0 monthly errors: stationary AR1 variance
   P_0_monthly <- diag(initViM)
