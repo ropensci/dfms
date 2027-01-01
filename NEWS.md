@@ -4,7 +4,7 @@
 
 * `summary()` now applies the (1, 2, 3, 2, 1) weights when computing the residuals and R-squared of quarterly series, which were understated before (#111). `fitted()` and `residuals()` with `use.full.state = FALSE` now return quarterly series in the right order if `quarterly.vars` is not in the order of the columns.
 
-* The EM update of quarterly loadings in mixed-frequency models without AR(1) errors is now an exact M-step, so the likelihood does not decrease. Estimates change slightly. Thanks @charlescoverdale (#111, #113).
+* The EM update of quarterly loadings in mixed-frequency models without AR(1) errors is now an exact M-step, so the likelihood does not decrease. It includes the months before the sample that the first quarterly values depend on. Estimates change slightly. Thanks @charlescoverdale (#111, #113).
 
 * Fixed mixed-frequency estimation without AR(1) errors (`quarterly.vars` with `idio.ar1 = FALSE`): the lagged quarterly error states did not shift in the transition matrix, so the (1, 2, 3, 2, 1) aggregation of quarterly errors was not applied and their variance was strongly overestimated. The initial quarterly error variance is now also divided by 19, as in the original code of Banbura and Modugno (2014). Estimates from such models will change. Thanks @charlescoverdale for reporting (#111).
 
