@@ -58,9 +58,9 @@
 
 \item{standardized}{logical. \code{FALSE} will return data forecasts on the original scale.}
 
-\item{use.full.state}{logical. Use the full state-space (if available) when computing residuals for optional residual forecasting. When \code{idio.ar1 = TRUE}, this yields residuals after both factor and idiosyncratic components; set to \code{FALSE} to use factor-only residuals. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.}
+\item{use.full.state}{logical. Use the full state-space (if available) to compute forecasts. This includes the forecasts of AR(1) errors (\code{idio.ar1 = TRUE}) and, for quarterly series, the estimated errors of the last months. Set to \code{FALSE} to compute forecasts from the factors and, if available, \code{rho}. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.}
 
-\item{resFUN}{an (optional) function to compute a univariate forecast of the residuals.
+\item{resFUN}{an (optional) function to compute a univariate forecast of the residuals. In models with AR(1) errors, these forecasts replace the AR(1) forecasts of the errors (which implies \code{use.full.state = FALSE}).
 The function needs to have a second argument providing the forecast horizon (\code{h}) and return a vector of forecasts. See Examples.}
 
 \item{resAC}{numeric. Threshold for residual autocorrelation to apply \code{resFUN}: only residual series where AC1 > resAC will be forecasted.}

@@ -23,3 +23,12 @@ test_that("convert() does not accept models it cannot represent", {
   expect_error(convert(mod, to = "KFAS"), "quarterly.vars")
   expect_error(convert(mod, to = "dlm"), "quarterly.vars")
 })
+
+test_that("convert() supports the two-step estimator", {
+  skip_if_not_installed("KFAS")
+  X <- na.omit(diff(BM14_M[, 1:8]))
+  mod <- DFM(X, r = 2, p = 2, em.method = "none")
+  fc <- sapply(predict(convert(mod, to = "KFAS"), n.ahead = 3), as.numeric)
+  # KFAS runs the smoother with the final estimates, so that results differ slightly
+  expect_lt(max(abs(fc - predict(mod, h = 3)$X_fcst)), 0.05)
+})

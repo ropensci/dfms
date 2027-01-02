@@ -27,8 +27,8 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   // to avoid confusion between the matrices and their predicted (p) and filtered (f) states.
   // Additionally the results matrices for all time periods have a T in the name.
 
-  double loglik = retLL ? 0 : NA_REAL, dn = 0, detS;
-  if(retLL) dn = n * log(2.0 * datum::pi);
+  double loglik = retLL ? 0 : NA_REAL, ldS, sgn;
+  const double l2pi = log(2.0 * datum::pi);
   colvec Zp, Zf = F_0, et, xt;
   mat K, Vp, Vf = P_0, S, VCt;
 
@@ -70,7 +70,9 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
 
       // Intermediate results
       VCt = Vp * Ci.t();
-      S = inv(Ci * VCt + Ri); // .i();
+      S = Ci * VCt + Ri;
+      if(retLL) log_det(ldS, sgn, S); // det() can over- or underflow with many series
+      S = inv(S);
 
       // Prediction error
       et = xt - Ci * Zp;
@@ -84,10 +86,7 @@ Rcpp::List SKF(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
       Vf *= 0.5;
 
       // Compute likelihood. Skip this part if S is not positive definite.
-      if(retLL) {
-        detS = det(S);
-        if(detS > 0) loglik += log(detS) - as_scalar(et.t() * S * et) - dn;
-      }
+      if(retLL && sgn > 0) loglik -= ldS + as_scalar(et.t() * S * et) + n_c * l2pi;
 
     } else { // If all missing: just prediction.
       Zf = Zp;
@@ -195,13 +194,15 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   const int n = X.n_cols;
   const int rp = A.n_rows;
   int n_c;
+  // A is mostly zeros and ones (lagged states), so products with it are much faster in sparse format
+  const sp_mat As(A), Ast = As.t();
 
   // In internal code factors are Z (instead of F) and factor covariance V (instead of P),
   // to avoid confusion between the matrices and their predicted (p) and filtered (f) states.
   // Additionally the results matrices for all time periods have a T in the name.
 
-  double loglik = retLL ? 0 : NA_REAL, dn = 0, detS;
-  if(retLL) dn = n * log(2.0 * datum::pi);
+  double loglik = retLL ? 0 : NA_REAL, ldS, sgn;
+  const double l2pi = log(2.0 * datum::pi);
   colvec Zp, Zf = F_0, et, xt;
   mat K, Vp, Vf = P_0, S, VCt;
 
@@ -221,8 +222,9 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   for (int i = 0; i < T; ++i) {
 
     // Run a prediction
-    Zp = A * Zf;
-    Vp = A * Vf * A.t() + Q;
+    Zp = As * Zf;
+    Vp = As * Vf;
+    Vp = Vp * Ast + Q;
     Vp += Vp.t(); // Ensure symmetry
     Vp *= 0.5;
 
@@ -243,7 +245,9 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
 
       // Intermediate results
       VCt = Vp * Ci.t();
-      S = inv(Ci * VCt + Ri); //.i();
+      S = Ci * VCt + Ri;
+      if(retLL) log_det(ldS, sgn, S); // det() can over- or underflow with many series
+      S = inv(S);
 
       // Prediction error
       et = xt - Ci * Zp;
@@ -252,15 +256,12 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
       // Updated state estimate
       Zf = Zp + K * et;
       // Updated state covariance estimate
-      Vf = Vp - K * Ci * Vp;
+      Vf = Vp - K * VCt.t();
       Vf += Vf.t(); // Ensure symmetry
       Vf *= 0.5;
 
       // Compute likelihood. Skip this part if S is not positive definite.
-      if(retLL) {
-        detS = det(S);
-        if(detS > 0) loglik += log(detS) - as_scalar(et.t() * S * et) - dn; // Standard Kalman Filter Likelihood
-      }
+      if(retLL && sgn > 0) loglik -= ldS + as_scalar(et.t() * S * et) + n_c * l2pi; // Standard Kalman Filter Likelihood
 
     } else { // If all missing: just prediction.
       Zf = Zp;
@@ -285,30 +286,23 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
   // Initialize smoothed data with last observation of filtered data
   ZsT.row(T-1) = Zf.t();
   VsT.slice(T-1) = Vf;
-  K = (n_c == 0) ? mat(rp, rp, fill::zeros) : K * Ci;
-  VVsT.slice(T-1) = (eye(rp,rp) - K) * A * VTf.slice(T-2);
 
-  mat At = A.t(), Jimt = (VTf.slice(T-2) * At * VTp.slice(T-1).i()).t(), Ji;
+  mat Ji;
 
   // Smoothed state variable and covariance
   for (int i = T-1; i--; ) {
-    Vf = VTf.slice(i);
-    Ji = Jimt.t();
+    Ji = (VTf.slice(i) * Ast) * inv(VTp.slice(i+1));
     ZsT.row(i) = ZTf.row(i) + (Ji * (ZsT.row(i+1) - ZTp.row(i+1)).t()).t();
-    VsT.slice(i) = Vf + Ji * (VsT.slice(i+1) - VTp.slice(i+1)) * Jimt;
-    // Cov(Z_t, Z_t-1): Needed for EM
-    if(i > 0) {
-      Jimt = (VTf.slice(i-1) * At * inv(VTp.slice(i))).t(); // .i()
-      VVsT.slice(i) = Vf * Jimt + Ji * (VVsT.slice(i+1) - A * Vf) * Jimt;
-    }
+    // Cov(Z_t+1, Z_t): Needed for EM
+    VVsT.slice(i+1) = VsT.slice(i+1) * Ji.t();
+    // Same as Vf + Ji * (Vs - Vp) * Ji.t(), since Vp * Ji.t() = A * Vf
+    VsT.slice(i) = VTf.slice(i) + Ji * (VVsT.slice(i+1) - As * VTf.slice(i));
   }
 
   // Smoothed value for t = 0
   Vp = VTp.slice(0);
-  Jimt = (P_0 * At * Vp.i()).t();
-  VVsT.slice(0) = Vf * Jimt + Ji * (VVsT.slice(1) - A * Vf) * Jimt;
-  Ji = Jimt.t();
-
+  Ji = (P_0 * Ast) * inv(Vp);
+  VVsT.slice(0) = VsT.slice(0) * Ji.t();
 
   return Rcpp::List::create(Rcpp::Named("F") = ZTf,
                             Rcpp::Named("P") = VTf,
@@ -318,7 +312,7 @@ Rcpp::List SKFS(arma::mat X, arma::mat A, arma::mat C, arma::mat Q,
                             Rcpp::Named("P_smooth") = VsT,
                             Rcpp::Named("PPm_smooth") = VVsT,
                             Rcpp::Named("F_smooth_0") = F_0.t() + (Ji * (ZsT.row(0) - ZTp.row(0)).t()).t(),
-                            Rcpp::Named("P_smooth_0") = P_0 + Ji * (VsT.slice(0) - Vp) * Jimt,
+                            Rcpp::Named("P_smooth_0") = P_0 + Ji * (VsT.slice(0) - Vp) * Ji.t(),
                             Rcpp::Named("loglik") = loglik);
 }
 

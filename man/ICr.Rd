@@ -43,8 +43,8 @@ A Screeplot can also be computed to eyeball the number of factors in the spirit 
 Following Bai and Ng (2002) and De Valk et al. (2019), let \eqn{NSSR(r)}{NSSR(r)} be the normalized sum of squared residuals \eqn{SSR(r) / (n \times T)}{SSR(r) / (n x T)} when r factors are estimated using principal components.
 Then the information criteria can be written as follows:
 
-\deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln((n * T)/(n + T))}
-\deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln(min(n, T))}
+\deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln((n * T)/(n + T))}
+\deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln(min(n, T))}
 \deqn{IC_{r3} = \ln(NSSR(r)) + r\left(\frac{\ln(\min(n, T))}{\min(n, T)}\right)}{ICr3 = ln(NSSR(r)) + r * ln(min(n, T))/min(n, T)}
 
 The optimal number of factors r* corresponds to the minimum IC. The three criteria are are asymptotically equivalent, but may give significantly
@@ -53,6 +53,8 @@ different results for finite samples. The penalty in \eqn{IC_{r2}}{ICr2} is high
 In the Screeplot a horizontal dashed line is shown signifying an eigenvalue of 1, or a share of variance corresponding to 1 divided by the number of eigenvalues.
 }
 \note{
+With mixed-frequency data, use only the monthly series: the interpolation of quarterly series creates additional common variation, so that too many factors are suggested.
+
 To determine the number of lags (\code{p}) in the factor transition equation, use the function \code{vars::VARselect} with r* principle components (also returned by \code{ICr}).
 }
 \examples{

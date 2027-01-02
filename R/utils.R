@@ -172,14 +172,15 @@ em_converged <- function(loglik, previous_loglik, tol = 1e-4, check.increased = 
 
 #' Detect Missing Values at the Beginning and End of the Sample
 #' @param W a logical matrix indicating missingness: the result of \code{\link{is.na}}.
-#' @param threshold the proportion of values missing in a row for the case to be considered missing.
+#' @param threshold the proportion of values missing in a row at the beginning for the case to be considered missing.
+#' Rows at the end are only considered missing if they are empty, as they determine from when to forecast.
 #' @noRd
 findNA_LE <- function(W, threshold) {
   d <- dim(W)
   st <- 1:d[1L]
-  rem1 <- rowSums(W) > d[2L] * threshold
-  nanLead <- cumsum(rem1) == st
-  nanEnd <- rev(cumsum(rev(rem1)) == st)
+  nmiss <- rowSums(W)
+  nanLead <- cumsum(nmiss > d[2L] * threshold) == st
+  nanEnd <- rev(cumsum(rev(nmiss == d[2L])) == st)
   return(nanLead | nanEnd)
 }
 
@@ -238,8 +239,8 @@ impNA_spline <- function(X, W, k) {
 #' methods, and removes cases with too many missing values.
 #'
 #' @param X a \code{T x n} numeric data matrix (incl. ts or xts objects) or data frame of stationary time series.
-#' @param max.missing numeric. Proportion of series missing for a case to be considered missing.
-#' @param na.rm.method character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} only removes cases at the beginning or end of the sample, whereas \code{"all"} always removes missing cases.
+#' @param max.missing numeric. Proportion of series missing for a case to be considered missing. \code{1} keeps all cases.
+#' @param na.rm.method character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} removes them at the beginning of the sample, and also removes cases at the end if all series are missing. Cases at the end with any data are kept, because the latest releases matter for forecasts. \code{"all"} always removes missing cases. \emph{Note} that this can leave gaps in the time series, which \code{\link{DFM}} does not account for.
 #' @param na.impute character. Method to impute missing values for the PCA estimates used to initialize the EM algorithm. Note that data are standardized (scaled and centered) beforehand. Available options are:
 #'    \tabular{llll}{
 #' \code{"median"} \tab\tab simple series-wise median imputation. \cr\cr

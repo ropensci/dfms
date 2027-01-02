@@ -20,99 +20,111 @@ BM14[, BM14_Models$freq == "M"] %<>% diff()
 BM14[, BM14_Models$freq == "Q"] %<>% diff(3)
 
 ### Missing value removal
-for(narm in c("LE", "all")) {
-  for(m in c("median", "rnorm", "median.ma", "median.ma.spline"))
-    expect_false(anyNA(tsnarmimp(BM14, na.rm.method = narm, na.impute = m)))
-}
+test_that("imputed data has no missing values", {
+  for(narm in c("LE", "all")) {
+    for(m in c("median", "rnorm", "median.ma", "median.ma.spline"))
+      expect_false(anyNA(tsnarmimp(BM14, na.rm.method = narm, na.impute = m)))
+  }
+})
 
 
 ### Small Model ---------------------------------------
 
-ics = ICr(BM14[, BM14_Models$small], max.r = 5)
-expect_output(print(ics))
+test_that("small model: estimates and methods", {
+  ics = ICr(BM14[, BM14_Models$small], max.r = 5)
+  expect_output(print(ics))
 
-# Estimating the model with 2 factors and 3 lags
-dfm_small = DFM(BM14[, BM14_Models$small], 2, 3, em.method = "BM", check.increased = TRUE)
+  # Estimating the model with 2 factors and 3 lags
+  dfm_small = DFM(BM14[, BM14_Models$small], 2, 3, em.method = "BM", check.increased = TRUE)
 
-expect_equal(dfm_small$A[1, 1], 1.21068973, tolerance = 1e-5)
-expect_equal(dfm_small$A[2, 6], 0.391438990, tolerance = 1e-5)
+  expect_equal(dfm_small$A[1, 1], 1.21068973, tolerance = 1e-5)
+  expect_equal(dfm_small$A[2, 6], 0.391438990, tolerance = 1e-5)
 
-# Rudimentry testing various methods
-expect_output(print(dfm_small))
-expect_visible(summary(dfm_small))
-expect_true(is.matrix(fitted(dfm_small)))
-expect_true(is.matrix(residuals(dfm_small)))
-expect_true(ncol(as.data.frame(dfm_small)) == 4L)
-expect_true(ncol(as.data.frame(dfm_small, pivot = "wide.method")) == 5L)
-expect_true(ncol(as.data.frame(dfm_small, pivot = "wide.factor")) == 4L)
-expect_true(ncol(as.data.frame(dfm_small, pivot = "wide")) == 7L)
-expect_true(ncol(as.data.frame(dfm_small, method = "qml", pivot = "wide")) == 3L)
-expect_true(ncol(as.data.frame(dfm_small, pivot = "t.wide")) == 7L)
-expect_true(is.list(predict(dfm_small)))
-expect_true(is.list(predict(dfm_small, standardized = FALSE)))
-expect_true(is.list(predict(dfm_small, resFUN = function(x, h) predict(ar(na_rm(x)), n.ahead = h)$pred)))
+  # Rudimentry testing various methods
+  expect_output(print(dfm_small))
+  expect_visible(summary(dfm_small))
+  expect_true(is.matrix(fitted(dfm_small)))
+  expect_true(is.matrix(residuals(dfm_small)))
+  expect_true(ncol(as.data.frame(dfm_small)) == 4L)
+  expect_true(ncol(as.data.frame(dfm_small, pivot = "wide.method")) == 5L)
+  expect_true(ncol(as.data.frame(dfm_small, pivot = "wide.factor")) == 4L)
+  expect_true(ncol(as.data.frame(dfm_small, pivot = "wide")) == 7L)
+  expect_true(ncol(as.data.frame(dfm_small, method = "qml", pivot = "wide")) == 3L)
+  expect_true(ncol(as.data.frame(dfm_small, pivot = "t.wide")) == 7L)
+  expect_true(is.list(predict(dfm_small)))
+  expect_true(is.list(predict(dfm_small, standardized = FALSE)))
+  expect_true(is.list(predict(dfm_small, resFUN = function(x, h) predict(ar(na_rm(x)), n.ahead = h)$pred)))
 
-expect_output(print(predict(dfm_small)))
-expect_true(ncol(as.data.frame(predict(dfm_small))) == 4L)
-expect_true(ncol(as.data.frame(predict(dfm_small), pivot = "wide")) == 4L)
-expect_true(ncol(as.data.frame(predict(dfm_small), use = "data", pivot = "wide")) == 16L)
-expect_true(ncol(as.data.frame(predict(dfm_small), use = "both", pivot = "wide")) == 18L)
+  expect_output(print(predict(dfm_small)))
+  expect_true(ncol(as.data.frame(predict(dfm_small))) == 4L)
+  expect_true(ncol(as.data.frame(predict(dfm_small), pivot = "wide")) == 4L)
+  expect_true(ncol(as.data.frame(predict(dfm_small), use = "data", pivot = "wide")) == 16L)
+  expect_true(ncol(as.data.frame(predict(dfm_small), use = "both", pivot = "wide")) == 18L)
 
-# Other missing value options
-expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.rm.method = "all"))
-expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "median.ma"))
-expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "median"))
-expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "rnorm"))
+  # Other missing value options
+  expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.rm.method = "all"))
+  expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "median.ma"))
+  expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "median"))
+  expect_visible(tsnarmimp(BM14[, BM14_Models$small], na.impute = "rnorm"))
+})
 
 ### Medium-Sized Model ---------------------------------
 
-# Estimating the model with 3 factors and 3 lags
-dfm_medium = DFM(BM14[, BM14_Models$medium], 3, 3, em.method = "BM")
+test_that("medium model: estimates", {
+  # Estimating the model with 3 factors and 3 lags
+  dfm_medium = DFM(BM14[, BM14_Models$medium], 3, 3, em.method = "BM")
 
-expect_equal(dfm_medium$A[1, 1], 0.74619087, tolerance = 1e-5)
-expect_equal(dfm_medium$A[3, 9], 0.15380781, tolerance = 1e-5)
+  expect_equal(dfm_medium$A[1, 1], 0.74619087, tolerance = 1e-5)
+  expect_equal(dfm_medium$A[3, 9], 0.15380781, tolerance = 1e-5)
+})
 
 ### Large Model ---------------------------------
 
-# Estimating the model with 6 factors and 3 lags
-dfm_large = DFM(BM14, 6, 3, em.method = "BM")
+test_that("large model: estimates", {
+  # Estimating the model with 6 factors and 3 lags
+  dfm_large = DFM(BM14, 6, 3, em.method = "BM")
 
-expect_equal(dfm_large$A[1, 1], 0.48915420, tolerance = 1e-5)
-expect_equal(dfm_large$A[6, 18], 0.10027110, tolerance = 1e-5)
+  expect_equal(dfm_large$A[1, 1], 0.48848058, tolerance = 1e-5)
+  expect_equal(dfm_large$A[6, 18], 0.10082266, tolerance = 1e-5)
 
-# Twostep estimates
-dfm_large_2s = DFM(BM14, 6, 3, em.method = "none")
-expect_equal(dfm_large_2s$A[1, 1], 0.6778009, tolerance = 1e-5)
-expect_equal(dfm_large_2s$A[6, 18], 0.1314988, tolerance = 1e-5)
+  # Twostep estimates
+  dfm_large_2s = DFM(BM14, 6, 3, em.method = "none")
+  expect_equal(dfm_large_2s$A[1, 1], 0.6778009, tolerance = 1e-5)
+  expect_equal(dfm_large_2s$A[6, 18], 0.1314988, tolerance = 1e-5)
+})
 
-# Now testing DGR 2012 method
-Xcols = colSums(is.na(BM14_M[70:350, ])) == 0
-X_cc = BM14_M[70:350, Xcols]
+test_that("DGR (2012) estimates, and BM is close on complete data", {
+  # Now testing DGR 2012 method
+  Xcols = colSums(is.na(BM14_M[70:350, ])) == 0
+  X_cc = BM14_M[70:350, Xcols]
 
-expect_identical(ICr(diff(X_cc), max.r = 10)$r.star, c(IC1 = 7L, IC2 = 4L, IC3 = 7L))
-mod = DFM(diff(X_cc), 4, 3)
+  expect_identical(ICr(diff(X_cc), max.r = 10)$r.star, c(IC1 = 7L, IC2 = 4L, IC3 = 7L))
+  mod = DFM(diff(X_cc), 4, 3)
 
-expect_equal(mod$F_qml[10,], c(f1 = 0.4147068, f2 = 3.2364928, f3 = 1.6050372, f4 = -3.1349201), tolerance = 1e-5)
-expect_equal(mod$A[1, 1], 0.5770928, tolerance = 1e-5)
-expect_equal(mod$A[4, 12], -0.02980421, tolerance = 1e-5)
+  expect_equal(mod$F_qml[10,], c(f1 = 0.4147068, f2 = 3.2364928, f3 = 1.6050372, f4 = -3.1349201), tolerance = 1e-5)
+  expect_equal(mod$A[1, 1], 0.5770928, tolerance = 1e-5)
+  expect_equal(mod$A[4, 12], -0.02980421, tolerance = 1e-5)
 
-# BM should give almost the same...
-mod_BM = DFM(diff(X_cc), 4, 3, em.method = "BM")
+  # BM should give almost the same...
+  mod_BM = DFM(diff(X_cc), 4, 3, em.method = "BM")
 
-expect_equal(mod$F_twostep, mod_BM$F_twostep, tolerance = 1e-2)
-expect_equal(mod$F_qml, mod_BM$F_qml, tolerance = 1e-2)
-expect_equal(mod$A, mod_BM$A, tolerance = 1e-1)
+  expect_equal(mod$F_twostep, mod_BM$F_twostep, tolerance = 1e-2)
+  expect_equal(mod$F_qml, mod_BM$F_qml, tolerance = 1e-2)
+  expect_equal(mod$A, mod_BM$A, tolerance = 1e-1)
+})
 
-# testing #73
-y<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-04-01"),length.out=100,by="quarter")-1)
-x1<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-02-01"),length.out=100,by="month")-1)
-x2<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-02-01"),length.out=100,by="month")-1)
+test_that("quarterly series as last column of an xts (#73)", {
+  # testing #73
+  y<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-04-01"),length.out=100,by="quarter")-1)
+  x1<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-02-01"),length.out=100,by="month")-1)
+  x2<-as.xts(rnorm(100),order.by = seq(from=as.Date("1980-02-01"),length.out=100,by="month")-1)
 
-data<-cbind(y,x1,x2)
-data["1988-03-31",1]<-NA
-data1<-data[time(data)<="1987-12-31"]
+  data<-cbind(y,x1,x2)
+  data["1988-03-31",1]<-NA
+  data1<-data[time(data)<="1987-12-31"]
 
-expect_visible(DFM(data1[,c("x1","x2","y")], r = 1, p = 1, quarterly.vars = c("y")))
+  expect_visible(DFM(data1[,c("x1","x2","y")], r = 1, p = 1, quarterly.vars = c("y")))
+})
 
 test_that("rR = 'none' is only available where it can be estimated", {
   X <- diff(BM14_M[, 1:8])
@@ -121,5 +133,46 @@ test_that("rR = 'none' is only available where it can be estimated", {
   expect_error(DFM(Xc, r = 1, rR = "none", em.method = "BM"), "rR = \"none\"")
   mod <- DFM(Xc, r = 1, rR = "none") # Complete data: DGR
   expect_true(mod$em.method == "DGR" && mod$converged)
-  expect_gt(min(eigen(mod$R)$values), 0)
+  expect_gt(min(eigen(mod$R)$values), -1e-10) # Smallest eigenvalue is zero up to rounding
+})
+
+test_that("sparse rows at the end are kept, and empty ones are removed with a message", {
+  set.seed(3)
+  X <- as.numeric(arima.sim(list(ar = 0.7), 60)) %o% runif(10, 0.5, 1) + rnorm(600)
+  X[c(1, 60), -2] <- NA # Only one series in the first and last period
+  mod <- suppressMessages(DFM(X, r = 1))
+  expect_identical(mod$rm.rows, 1L)
+  expect_identical(nrow(mod$F_qml), 59L)
+  X[60, 2] <- NA
+  expect_message(mod <- DFM(X, r = 1), "Rows removed at the end of the sample: 1.*row 59")
+  expect_identical(mod$rm.rows, c(1L, 60L))
+})
+
+test_that("em.method = 'DGR' warns if data is missing", {
+  X <- diff(BM14_M[, 1:8])[-1, ]
+  expect_warning(suppressMessages(DFM(X, r = 1, em.method = "DGR")), "missing values as zeros")
+  expect_no_warning(suppressMessages(DFM(na.omit(X), r = 1, em.method = "DGR")))
+})
+
+test_that("rQ = 'diagonal' works with one factor", {
+  X <- na.omit(diff(BM14_M[, 1:8]))
+  for(em in c("DGR", "BM", "none")) {
+    m <- lapply(c("none", "diagonal"), function(rQ) suppressMessages(DFM(X, r = 1, rQ = rQ, em.method = em)))
+    expect_equal(m[[1]]$F_2s, m[[2]]$F_2s)
+    expect_equal(m[[1]]$Q, m[[2]]$Q)
+  }
+})
+
+test_that("starting values of short quarterly series use imputed values", {
+  set.seed(7)
+  TT <- 240
+  f <- replicate(4, as.numeric(arima.sim(list(ar = 0.6), TT)))
+  y <- as.numeric(stats::filter(f %*% rnorm(4) + rnorm(TT), c(1, 2, 3, 2, 1), sides = 1))
+  y[c(1:(TT - 24), setdiff(1:TT, seq(3, TT, 3)))] <- NA # 8 quarterly values
+  X <- cbind(f %*% matrix(rnorm(48), 4) + rnorm(TT * 12), y)
+  colnames(X) <- c(paste0("x", 1:12), "q")
+  for(ar1 in c(FALSE, TRUE)) {
+    mod <- suppressWarnings(suppressMessages(DFM(X, r = 4, quarterly.vars = "q", idio.ar1 = ar1, max.iter = 25)))
+    expect_lt(max(abs(mod$C["q", ])), 1)
+  }
 })

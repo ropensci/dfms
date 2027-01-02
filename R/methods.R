@@ -97,10 +97,10 @@ summary.dfm <- function(object, method = switch(object$em.method, none = "2s", "
   p <- dim(A)[2L] / r
   C <- object$C
   idio_ar1 <- !is.null(object$rho)
-  res <- if(idio_ar1) object[["e"]] else X - predict_dfm_core(object, method, use.full.state = FALSE)
+  res <- X - predict_dfm_core(object, method, use.full.state = FALSE)
   anymissing <- object$anyNA
-  if(!idio_ar1 && anymissing) res[attr(X, "missing")] <- NA
-  rescov <- pwcov(res, use = if(!idio_ar1 && anymissing) "pairwise.complete.obs" else "everything", P = TRUE)
+  if(anymissing) res[attr(X, "missing")] <- NA
+  rescov <- pwcov(res, use = if(anymissing) "pairwise.complete.obs" else "everything", P = TRUE)
   ACF <- if(idio_ar1) object$rho else AC1(res, anymissing)
   R2 <- 1 - diag(rescov[,, 1L])
   summ <- list(info = c(n = dim(X)[2L], T = dim(X)[1L], r = r, p = p, nq = length(object$quarterly.vars),
@@ -272,8 +272,8 @@ plot.dfm <- function(x,
       if(allests) stop("Need to choose a specific method for residual plots")
       oldpar <- par(mar = c(11.5, 4.1, 4.1, 2.1))
       on.exit(par(oldpar))
-      # Use residuals method which handles MQ and idio.ar1 properly
-      res <- residuals.dfm(x, method = method[1L], standardized = TRUE, na.keep = TRUE)
+      # Factor-only residuals: with the full state, the errors of quarterly series and AR(1) errors are part of the fitted values
+      res <- residuals.dfm(x, method = method[1L], standardized = TRUE, na.keep = TRUE, use.full.state = FALSE)
       boxplot(res, main = if(is.null(dots$main)) "Residuals by input variable" else dots$main, las = 2, ...)
     },
     stop("Unknown plot type: ", type[1L])
@@ -432,14 +432,12 @@ residuals.dfm <- function(object,
                           na.keep = TRUE,
                           use.full.state = TRUE, ...) {
   X <- object$X_imp
-  if(!(standardized && length(object[["e"]]) && is_final_method(object, tolower(method)))) {
-    X_pred <- predict_dfm_core(object, method, use.full.state = use.full.state)
-    if(!standardized) {  # TODO: What if AR(1) resid available?
-      stats <- attr(X, "stats")
-      X_pred <- unscale(X_pred, stats)
-      res <- unscale(X, stats) - X_pred
-    } else res <- X - X_pred
-  } else res <- object[["e"]]
+  X_pred <- predict_dfm_core(object, method, use.full.state = use.full.state)
+  if(!standardized) {
+    stats <- attr(X, "stats")
+    X_pred <- unscale(X_pred, stats)
+    res <- unscale(X, stats) - X_pred
+  } else res <- X - X_pred
   if(na.keep && object$anyNA) res[attr(X, "missing")] <- NA
   if(orig.format) {
     if(length(object$rm.rows)) res <- pad(res, object$rm.rows, method = "vpos")
@@ -496,10 +494,12 @@ fitted.dfm <- function(object,
 #' \code{standardized = FALSE} to report results on the original data scale.
 #'
 #' @note This implementation is translated from the original MATLAB codes and is
-#' consistent with the BM2014 news decomposition formulas.
+#' consistent with the BM2014 news decomposition formulas. As in the original, only new releases are decomposed. If values that
+#' were already available in the old vintage have been revised, the impacts do not add up to the forecast revision, and a warning is issued.
+#'
 #' If the model was estimated with \code{max.missing < 1} and
-#' \code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading or trailing rows with many missing values
-#' may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
+#' \code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading rows with many missing values and
+#' empty trailing rows may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
 #' then \code{t.fcst} can become out of bounds. When \code{comparison} is provided
 #' as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (if present) and
 #' forces \code{max.missing = 1} for the re-estimation call to keep row alignment.
@@ -649,6 +649,9 @@ news.dfm <- function(object,
   idio.ar1 <- !is.null(dfm_new$rho)
   state <- dfm_news_state(dfm_new, require_full = length(quarterly.vars) || idio.ar1)
 
+  if(any(abs(X_old - X_new) > 1e-8, na.rm = TRUE))
+    warning("Some values that were already available in the old vintage have been revised. news() only decomposes the effect of new releases: the impacts do not add up to the forecast revision, the rest is due to data revisions.")
+
   # Compute releases ONCE (shared across all targets)
   rel <- which(is.na(X_old) & !is.na(X_new), arr.ind = TRUE)
   n_news <- nrow(rel)
@@ -722,7 +725,7 @@ news.dfm <- function(object,
   compute_news <- function(v_news) {
     # Case 1: Target is directly observed in new data
     if(!is.na(X_new[t_fcst, v_news])) {
-      y_old <- Res_old$X_sm[t_fcst, v_news]
+      y_old <- if(is.na(X_old[t_fcst, v_news])) Res_old$X_sm[t_fcst, v_news] else X_old[t_fcst, v_news]
       y_new <- X_new[t_fcst, v_news]
       if(!standardized) {
         y_old <- y_old * Wx[v_news] + Mx[v_news]
@@ -933,8 +936,8 @@ as.data.frame.dfm_news_list <- function(x, ...) {
 #' @param h integer. The forecast horizon.
 #' @param method character. The factor estimates to use: one of \code{"qml"}, \code{"2s"} or \code{"pca"}.
 #' @param standardized logical. \code{FALSE} will return data forecasts on the original scale.
-#' @param use.full.state logical. Use the full state-space (if available) when computing residuals for optional residual forecasting. When \code{idio.ar1 = TRUE}, this yields residuals after both factor and idiosyncratic components; set to \code{FALSE} to use factor-only residuals. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
-#' @param resFUN an (optional) function to compute a univariate forecast of the residuals.
+#' @param use.full.state logical. Use the full state-space (if available) to compute forecasts. This includes the forecasts of AR(1) errors (\code{idio.ar1 = TRUE}) and, for quarterly series, the estimated errors of the last months. Set to \code{FALSE} to compute forecasts from the factors and, if available, \code{rho}. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
+#' @param resFUN an (optional) function to compute a univariate forecast of the residuals. In models with AR(1) errors, these forecasts replace the AR(1) forecasts of the errors (which implies \code{use.full.state = FALSE}).
 #' The function needs to have a second argument providing the forecast horizon (\code{h}) and return a vector of forecasts. See Examples.
 #' @param resAC numeric. Threshold for residual autocorrelation to apply \code{resFUN}: only residual series where AC1 > resAC will be forecasted.
 #' @param \dots further arguments to \code{resFUN}.
@@ -996,6 +999,8 @@ predict.dfm <- function(object,
               pca = object$F_pca, `2s` = object$F_2s, qml = object$F_qml,
               stop("Unkown method", method))
 
+  # resFUN replaces the AR(1) forecasts of the errors, which are part of the full state
+  if(!is.null(resFUN) && length(object$rho)) use.full.state <- FALSE
   ss_full <- if(isTRUE(use.full.state) && is_final_method(object, method)) object$ss_full else NULL
   use_state_forecast <- !is.null(ss_full) &&
     !is.null(ss_full$A) && !is.null(ss_full$C) && !is.null(ss_full$F_smooth)
@@ -1066,11 +1071,9 @@ predict.dfm <- function(object,
     for (i in fcr) X_fc[, i] <- X_fc[, i] + as.numeric(resFUN(rsid[, i], h, ...))
   } else if(!is.null(res <- object[["e"]]) && !use_state_forecast) {
     rho <- object$rho
-    last_res <- res[nrow(res), ]
-    for (i in seq_len(h)) {
-      last_res <- last_res * rho
-      X_fc[i, ] <- X_fc[i, ] + last_res
-    }
+    res <- rbind(ftail(res, 4L), t(res[nrow(res), ] * outer(rho, seq_len(h), `^`))) # 4 lags needed for quarterly series
+    if(length(object$quarterly.vars)) res[, qind] <- filter(res[, qind], c(1, 2, 3, 2, 1), sides = 1L)
+    X_fc <- X_fc + res[-(1:4), , drop = FALSE]
   }
 
   if(!standardized) { # Unstandardize factors with the average mean and SD??
@@ -1286,8 +1289,8 @@ as.data.frame.dfm_forecast <- function(x, ...,
 #' @details Following Bai and Ng (2002) and De Valk et al. (2019), let \eqn{NSSR(r)}{NSSR(r)} be the normalized sum of squared residuals \eqn{SSR(r) / (n \times T)}{SSR(r) / (n x T)} when r factors are estimated using principal components.
 #' Then the information criteria can be written as follows:
 #'
-#' \deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln((n * T)/(n + T))}
-#' \deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln(min(n, T))}
+#' \deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln((n * T)/(n + T))}
+#' \deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln(min(n, T))}
 #' \deqn{IC_{r3} = \ln(NSSR(r)) + r\left(\frac{\ln(\min(n, T))}{\min(n, T)}\right)}{ICr3 = ln(NSSR(r)) + r * ln(min(n, T))/min(n, T)}
 #'
 #' The optimal number of factors r* corresponds to the minimum IC. The three criteria are are asymptotically equivalent, but may give significantly
@@ -1295,7 +1298,9 @@ as.data.frame.dfm_forecast <- function(x, ...,
 #'
 #' In the Screeplot a horizontal dashed line is shown signifying an eigenvalue of 1, or a share of variance corresponding to 1 divided by the number of eigenvalues.
 #'
-#' @note To determine the number of lags (\code{p}) in the factor transition equation, use the function \code{vars::VARselect} with r* principle components (also returned by \code{ICr}).
+#' @note With mixed-frequency data, use only the monthly series: the interpolation of quarterly series creates additional common variation, so that too many factors are suggested.
+#'
+#' To determine the number of lags (\code{p}) in the factor transition equation, use the function \code{vars::VARselect} with r* principle components (also returned by \code{ICr}).
 #'
 #' @seealso \link{dfms-package}
 #'

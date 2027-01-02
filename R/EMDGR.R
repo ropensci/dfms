@@ -23,12 +23,12 @@ EMstepDGR <- function(X, A, C, Q, R, F_0, P_0, cpX, n, r, sr, TT, rQi, rRi) {
   A[sr, ] <- A_update
   if(rQi) {
     Qsr <- (gamma2[sr, sr] - tcrossprod(A_update, betasr)) / (TT-1L)
-    Q[sr, sr] <- if(rQi == 2L) Qsr else diag(diag(Qsr))
+    Q[sr, sr] <- if(rQi == 2L) Qsr else diag(diag(Qsr), r)
   } else Q[sr, sr] <- diag(r)
 
   if(rRi) {
     R <- (cpX - tcrossprod(C, delta)) / TT
-    if(rRi == 2L) R[R < 1e-7] <- 1e-7 else {
+    if(rRi == 2L) diag(R) <- pmax(diag(R), 1e-7) else {
       RR <- diag(R)
       RR[RR < 1e-7] <- 1e-7
       R <- diag(RR)

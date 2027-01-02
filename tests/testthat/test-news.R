@@ -384,3 +384,22 @@ test_that("news_list works as expected", {
   expect_equal(attr(df, "t.fcst"), attr(res_list, "t.fcst"))
   expect_equal(attr(df, "standardized"), attr(res_list, "standardized"))
 })
+
+test_that("news warns about data revisions and uses published values of the target", {
+  set.seed(5)
+  X <- as.numeric(arima.sim(list(ar = 0.7), 60)) %o% runif(5, 0.5, 1) + 0.5 * rnorm(300)
+  colnames(X) <- paste0("v", 1:5)
+  old <- X
+  old[60, 1:3] <- NA
+  new <- X
+  new[60, 1] <- NA
+  fit <- function(X) suppressMessages(DFM(X, r = 1, em.method = "BM"))
+  expect_no_warning(res <- news(fit(old), fit(new), target.vars = "v1"))
+  expect_equal(sum(res$news_df$impact), unname(res$y_new - res$y_old))
+  new[59, 4] <- new[59, 4] + 1
+  expect_warning(news(fit(old), fit(new), target.vars = "v1"), "revised")
+  # Target is published in both vintages: no news
+  res <- suppressWarnings(news(fit(old), fit(new), t.fcst = 58, target.vars = "v2"))
+  expect_equal(unname(c(res$y_old, res$y_new)), unname(X[58, c("v2", "v2")]))
+  expect_equal(sum(abs(res$news_df$impact)), 0)
+})

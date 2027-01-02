@@ -61,7 +61,7 @@ where $\textbf{x}_t$, $\textbf{e}_t$ and \textbf{R} are as in Eq. \ref{eq:do}, a
 \newpage
 
 \begin{align} \vspace{-4cm}
-\textbf{F}_{t\ (rp \times 1)}  &= (\textbf{f}_t', \textbf{f}_{t-1}', \dots, \textbf{f}_{t-p}')' = (f_{1t}, \dots, f_{rt}, f_{1,t-1}, \dots, f_{r,t-1}, \dots, f_{1,t-p}, \dots, f_{r,t-p})' \\[1em]
+\textbf{F}_{t\ (rp \times 1)}  &= (\textbf{f}_t', \textbf{f}_{t-1}', \dots, \textbf{f}_{t-p+1}')' = (f_{1t}, \dots, f_{rt}, f_{1,t-1}, \dots, f_{r,t-1}, \dots, f_{1,t-p+1}, \dots, f_{r,t-p+1})' \\[1em]
 \textbf{C}_{(n \times rp)}  &= (\textbf{C}_0, \textbf{0}, \dots, \textbf{0}), \text{where \textbf{0} are $n\times r$ matrices of zeros for each factor lag} \\[1em]
 \textbf{A}_{(rp \times rp)}  &= \begin{pmatrix}
 \textbf{A}_1 & \textbf{A}_2 & \cdots & \textbf{A}_{p-1}  & \textbf{A}_p \\
@@ -96,7 +96,7 @@ Within the framework of the \emph{exact} DFM, assumption 3 can easily be relaxed
 \begin{equation}
 \textbf{x}_t = \sum_{i=0}^q \textbf{C}_i \textbf{f}_{t-i} + \textbf{e}_t, \qquad \textbf{e}_t\sim N(\textbf{0}, \textbf{R}).
 \end{equation}
-In this case, the stacked notation remains the same as long as $q < r-1$, with observation matrix 
+In this case, the stacked notation remains the same as long as $q < p$, with observation matrix 
 \begin{equation} \label{eq:Clags}
 \textbf{C}_{(n \times rp)}  = (\textbf{C}_0, \textbf{C}_1, \dots, \textbf{C}_q, \textbf{0}, \dots, \textbf{0})
 \end{equation}
@@ -128,7 +128,7 @@ In the stacked form, the model becomes
 where $\textbf{x}_t$ is as in Eq. \ref{eq:do}, and the other matrices are
 
 \begin{align}
-\textbf{F}^a_{t\ (rp+n \times 1)}  &= (\textbf{f}_t', \textbf{f}_{t-1}', \dots, \textbf{f}_{t-p}', \textbf{e}_t')', \text{where $\textbf{e}_t$ is $n\times 1$ as in Eq. \ref{eq:ar1}} \\[1em]
+\textbf{F}^a_{t\ (rp+n \times 1)}  &= (\textbf{f}_t', \textbf{f}_{t-1}', \dots, \textbf{f}_{t-p+1}', \textbf{e}_t')', \text{where $\textbf{e}_t$ is $n\times 1$ as in Eq. \ref{eq:ar1}} \\[1em]
 \textbf{C}^a_{(n \times rp+n)}  &= (\textbf{C}_0, \textbf{0}, \dots, \textbf{0}, \textbf{I}), \text{where \textbf{0} is $n\times r$ and \textbf{I} is $n\times n$} \\[1em]
 \textbf{A}^a_{(rp+n \times rp+n)}  &= \begin{pmatrix}
 \textbf{A} & \textbf{0} \\
@@ -211,7 +211,7 @@ In other words, mixed frequency estimation amounts to modeling the error process
 with system matrices
 \begin{align}
 \tilde{\textbf{x}}_{t\ (n \times 1)} &= (\textbf{x}_t^{m\prime},\ \textbf{x}_t^{q\prime})', \text{where $\textbf{x}_t^m$ is $n_M\times 1$ and $\textbf{x}_t^q$ is $n_Q\times 1$} \\[1em]
-\tilde{\textbf{F}}_{t\ (rp+5n_Q \times 1)}  &= (\textbf{f}_t', \dots, \textbf{f}_{t-p}', \textbf{e}^{q\prime}_t, \dots, \textbf{e}^{q\prime}_{t-4})', \text{where $\textbf{e}^q_t$ is $n_Q\times 1$ as in Eq. \ref{eq:Ftmf}} \\[1em] \label{eq:Cmf}
+\tilde{\textbf{F}}_{t\ (rp+5n_Q \times 1)}  &= (\textbf{f}_t', \dots, \textbf{f}_{t-p+1}', \textbf{e}^{q\prime}_t, \dots, \textbf{e}^{q\prime}_{t-4})', \text{where $\textbf{e}^q_t$ is $n_Q\times 1$ as in Eq. \ref{eq:Ftmf}} \\[1em] \label{eq:Cmf}
 \tilde{\textbf{C}}_{(n \times rp+5n_Q)}  &= \begin{pmatrix}
 \textbf{C}^m & \textbf{0} & \textbf{0} \\
 \textbf{C}_0^q\textbf{J} & \textbf{0} & \textbf{J}
@@ -226,15 +226,15 @@ with system matrices
 \end{pmatrix}, \text{where $\textbf{R}^m$ is $n_M\times n_M$, \textbf{I} is $n_Q\times n_Q$, and $\kappa$ very small} \\[1em]
 \tilde{\textbf{A}}_{(rp+5n_Q \times rp+5n_Q)}  &= \begin{pmatrix}
 \textbf{A} & \textbf{0} \\
-\textbf{0} & \textbf{I}^q
+\textbf{0} & \textbf{S}^q
 \end{pmatrix} = \begin{pmatrix}
 \textbf{A}_1 & \textbf{A}_2 & \cdots & \textbf{A}_{p-1}  & \textbf{A}_p & \textbf{0}\\
 \textbf{I}_1 & \textbf{0} & \cdots & \textbf{0} & \textbf{0} & \textbf{0} \\
 \textbf{0} & \textbf{I}_2 & \cdots & \textbf{0} & \textbf{0} & \textbf{0} \\ 
 \vdots & \vdots & \ddots & \vdots & \vdots & \vdots \\
 \textbf{0} & \textbf{0} & \cdots & \textbf{I}_{p-1} & \textbf{0} & \textbf{0} \\
-\textbf{0} & \textbf{0} & \cdots & \textbf{0} & \textbf{0} & \textbf{I}^q
-\end{pmatrix}, \text{where $\textbf{I}^q$ is $5n_Q\times 5n_Q$} \\
+\textbf{0} & \textbf{0} & \cdots & \textbf{0} & \textbf{0} & \textbf{S}^q
+\end{pmatrix}, \text{where $\textbf{S}^q$ is $5n_Q\times 5n_Q$} \\
 \tilde{\textbf{u}}_{t\ (rp+5n_Q \times 1)}  &= (\textbf{u}_t', \textbf{0}', \dots, \textbf{0}', \textbf{e}^{q\prime}_t, \textbf{0}', \dots, \textbf{0}')', \text{where $\textbf{e}^q_t$ is $n_Q \times 1$} \\[1em]
 \tilde{\textbf{Q}}_{(rp+5n_Q \times rp+5n_Q)}  &= \begin{pmatrix}
 \textbf{Q}_0 & \textbf{0} & \textbf{0} & \textbf{0} \\
@@ -244,11 +244,10 @@ with system matrices
 \end{pmatrix}, \text{where $\textbf{R}^q$ is $n_Q\times n_Q$.} 
 \end{align}
 
-This representation can easily be extended to allow additional lags of monthly variables in the observation equation, by replacing $\textbf{C}^m$ in Eq. \ref{eq:Cmf} by a suitably altered version as in Eq. \ref{eq:Clags}. It is also possible to estimate autoregressive parameters, by also including $\textbf{e}^m_t$ into the state vector $\tilde{\textbf{F}}$, replacing $\tilde{\textbf{e}}_t$ by a very small amplitude process $\tilde{\textbf{z}}_t$ with covariance $\kappa\textbf{I}$, adding autoregressive parameters $\mathbf{\Phi}^m$ and $\mathbf{\Phi}^q$ to $\tilde{\textbf{A}}$, and estimating both $\textbf{R}^m$ and $\textbf{R}^q$ inside $\tilde{\textbf{Q}}$. The modified EM algorithm that respects the restrictions placed on $\tilde{\textbf{C}}$ is detailed in \citet{banbura2014maximum}.
+The matrix $\textbf{S}^q = \left(\begin{smallmatrix} \textbf{0} & \textbf{0} \\ \textbf{I} & \textbf{0} \end{smallmatrix}\right)$, where $\textbf{I}$ is $4n_Q\times 4n_Q$, shifts the quarterly errors by one lag. This representation can easily be extended to allow additional lags of monthly variables in the observation equation, by replacing $\textbf{C}^m$ in Eq. \ref{eq:Cmf} by a suitably altered version as in Eq. \ref{eq:Clags}. It is also possible to estimate autoregressive parameters, by also including $\textbf{e}^m_t$ into the state vector $\tilde{\textbf{F}}$, replacing $\tilde{\textbf{e}}_t$ by a very small amplitude process $\tilde{\textbf{z}}_t$ with covariance $\kappa\textbf{I}$, adding autoregressive parameters $\mathbf{\Phi}^m$ and $\mathbf{\Phi}^q$ to $\tilde{\textbf{A}}$, and estimating both $\textbf{R}^m$ and $\textbf{R}^q$ inside $\tilde{\textbf{Q}}$. The modified EM algorithm that respects the restrictions placed on $\tilde{\textbf{C}}$ is detailed in \citet{banbura2014maximum}.
 
 
-% \newpage
-
+\enlargethispage{3\baselineskip}
 \bibliographystyle{apacite}
 \bibliography{dynamic_factor_models} % This links to a file bibliography.bib with the citations
 
