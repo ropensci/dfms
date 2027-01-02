@@ -17,6 +17,8 @@
 #' }
 #' where \eqn{F_t} is the companion-form state vector of length \eqn{r \cdot p}
 #' and \eqn{A} is the companion transition matrix \eqn{[r \cdot p \times r \cdot p]}.
+#' Models with quarterly variables (\code{quarterly.vars}) or AR(1) errors (\code{idio.ar1 = TRUE})
+#' have a different state space form and are not supported.
 #'
 #' For \strong{dlm}: The system matrices map directly — \code{FF = C},
 #' \code{GG = A}, \code{V = R}, \code{W = Q}, with initial state \code{m0 = F[1,]}
@@ -63,22 +65,27 @@ convert <- function(object, ...) {
 convert.dfm <- function(object, to=c("KFAS", "dlm"), ...) {
   to <- match.arg(to)
   stopifnot(inherits(object, "dfm"))
+  if(length(object$quarterly.vars) || length(object$rho))
+    stop("convert() does not support models with quarterly.vars or AR(1) errors (idio.ar1 = TRUE)")
   nl <- dim(object$A)[1]
   n <- dim(object$A)[2]
   ni <- dim(object$C)[1]
   nar <- n/nl
   P1inf <- P1t <- Tt <- Qt <- matrix(0, n, n)
-  P1t[1:nl, 1:nl] <- object$P_qml[,, 1]
+  is_2s <- is.null(object$F_qml) # em.method = "none"
+  P1t[1:nl, 1:nl] <- (if(is_2s) object$P_2s else object$P_qml)[,, 1]
   Qt[1:nl, 1:nl] <- object$Q
   Tt[1:nl, 1:n] <- object$A
   if (nar > 1) {
     Tt[(nl + 1):n, 1:(nl * (nar - 1))] <- diag(1, nl * (nar - 1), nl*(nar - 1))
   }
-  a1 <- matrix(rep(object$F_qml[1,], nar), nrow=n)
+  a1 <- matrix(rep((if(is_2s) object$F_2s else object$F_qml)[1,], nar), nrow=n)
   Zt <-  matrix(c(object$C, rep(0, ni * (nar - 1) * nl)), ncol = n)
   Rt <- diag(1, n, n)
   Ht <- object$R
-  y <- as.data.frame(object$X_imp)
+  y <- object$X_imp
+  if(object$anyNA) y[attr(y, "missing")] <- NA
+  y <- as.data.frame(y)
   if (is.null(colnames(y))) colnames(y) <- paste0("y", seq_len(ni))
   nobs <- nrow(y)
   if (to == "KFAS") {

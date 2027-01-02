@@ -87,6 +87,39 @@ ftailrev <- function(x, p) {n <- dim(x)[1L]; x[n:(n-p+1L),, drop = FALSE]}
   return(list(Y = Y, X = X, A = A, res = Y - X %*% A))
 }
 
+#' Loadings for the Two-Step Estimator
+#'
+#' Series-wise OLS of the data on the smoothed factors using observed values only. Quarterly series are
+#' regressed on the (1, 2, 3, 2, 1) weighted sum of current and lagged factors.
+#' @param X data matrix with missing values.
+#' @param X_imp imputed version of \code{X}, used if a quarterly series has too few observations.
+#' @param Fa matrix of factor estimates.
+#' @param qind indices of quarterly series, or \code{NULL}.
+#' @return A list with the r x n matrix of loadings \code{beta}, the matrix of residuals \code{res},
+#' and the indices \code{few} of series with too few observations for OLS.
+#' @noRd
+two_step_loadings <- function(X, X_imp, Fa, qind = NULL) {
+  beta <- ainv(crossprod(Fa)) %*% crossprod(Fa, X_imp)
+  if(length(qind)) Fq <- matrix(filter(Fa, c(1, 2, 3, 2, 1), sides = 1L), ncol = ncol(Fa)) # First 4 rows are NA
+  res <- X - Fa %*% beta
+  few <- NULL
+  for (i in union(which(colSums(is.na(X)) > 0), qind)) {
+    Fi <- if(i %in% qind) Fq else Fa
+    obs <- !is.na(X[, i]) & !is.na(Fi[, 1L])
+    x <- X[, i]
+    if(sum(obs) < 5L * ncol(Fa) + 2L) { # Too few observations for OLS, same minimum as in init_cond_MQ()
+      few <- c(few, i)
+      # Interpolation is reliable for quarterly series, but not for sparse monthly ones: use the mean (0) for them
+      x <- if(i %in% qind) X_imp[, i] else replace(x, is.na(x), 0)
+      obs <- !is.na(Fi[, 1L])
+    }
+    Fo <- Fi[obs, , drop = FALSE]
+    beta[, i] <- ainv(crossprod(Fo)) %*% crossprod(Fo, x[obs])
+    res[, i] <- X[, i] - Fi %*% beta[, i]
+  }
+  list(beta = beta, res = res, few = few)
+}
+
 # ginv <- MASS::ginv # use apinv
 
 
@@ -139,14 +172,15 @@ em_converged <- function(loglik, previous_loglik, tol = 1e-4, check.increased = 
 
 #' Detect Missing Values at the Beginning and End of the Sample
 #' @param W a logical matrix indicating missingness: the result of \code{\link{is.na}}.
-#' @param threshold the proportion of values missing in a row for the case to be considered missing.
+#' @param threshold the proportion of values missing in a row at the beginning for the case to be considered missing.
+#' Rows at the end are only considered missing if they are empty, as they determine from when to forecast.
 #' @noRd
 findNA_LE <- function(W, threshold) {
   d <- dim(W)
   st <- 1:d[1L]
-  rem1 <- rowSums(W) > d[2L] * threshold
-  nanLead <- cumsum(rem1) == st
-  nanEnd <- rev(cumsum(rev(rem1)) == st)
+  nmiss <- rowSums(W)
+  nanLead <- cumsum(nmiss > d[2L] * threshold) == st
+  nanEnd <- rev(cumsum(rev(nmiss == d[2L])) == st)
   return(nanLead | nanEnd)
 }
 
@@ -205,8 +239,8 @@ impNA_spline <- function(X, W, k) {
 #' methods, and removes cases with too many missing values.
 #'
 #' @param X a \code{T x n} numeric data matrix (incl. ts or xts objects) or data frame of stationary time series.
-#' @param max.missing numeric. Proportion of series missing for a case to be considered missing.
-#' @param na.rm.method character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} only removes cases at the beginning or end of the sample, whereas \code{"all"} always removes missing cases.
+#' @param max.missing numeric. Proportion of series missing for a case to be considered missing. \code{1} keeps all cases.
+#' @param na.rm.method character. Method to apply concerning missing cases selected through \code{max.missing}: \code{"LE"} removes them at the beginning of the sample, and also removes cases at the end if all series are missing. Cases at the end with any data are kept, because the latest releases matter for forecasts. \code{"all"} always removes missing cases. \emph{Note} that this can leave gaps in the time series, which \code{\link{DFM}} does not account for.
 #' @param na.impute character. Method to impute missing values for the PCA estimates used to initialize the EM algorithm. Note that data are standardized (scaled and centered) beforehand. Available options are:
 #'    \tabular{llll}{
 #' \code{"median"} \tab\tab simple series-wise median imputation. \cr\cr

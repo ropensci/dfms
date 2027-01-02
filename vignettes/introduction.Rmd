@@ -1,7 +1,7 @@
 ---
 title: "Introduction to dfms"
 author: "Sebastian Krantz"
-date: "2026-06-18"
+date: "2027-01-02"
 output:
   rmarkdown::html_vignette:
     self_contained: false
@@ -10,6 +10,8 @@ vignette: >
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
+
+
 
 *dfms* provides a user friendly and computationally efficient approach to estimate linear Gaussian Dynamic Factor Models in R. The package is not geared at any specific application, and can be used for dimensionality reduction, forecasting and nowcasting systems of time series. The use of the package is facilitated by a comprehensive set of methods to explore/plot models and extract results.
 
@@ -29,8 +31,8 @@ dim(BM14_M)
 range(index(BM14_M))
 #> [1] "1980-01-31" "2009-09-30"
 head(colnames(BM14_M))
-#> [1] "ip_total"       "ip_tot_cstr"    "ip_tot_cstr_en" "ip_constr"      "ip_im_goods"
-#> [6] "ip_capital"
+#> [1] "ip_total"       "ip_tot_cstr"    "ip_tot_cstr_en" "ip_constr"
+#> [5] "ip_im_goods"    "ip_capital"
 plot(scale(BM14_M), lwd = 1)
 ```
 
@@ -106,19 +108,19 @@ Based on both the information criteria and the Screeplot, I gauge that a model w
 vars::VARselect(ic$F_pca[, 1:4])
 #> $selection
 #> AIC(n)  HQ(n)  SC(n) FPE(n)
-#>      4      3      3      4
+#>      6      3      3      6
 #>
 #> $criteria
-#>                 1          2          3          4          5          6          7          8
-#> AIC(n)   5.794184   5.585334   5.400083   5.370339   5.394026   5.379200   5.407519   5.403436
-#> HQ(n)    5.882720   5.744698   5.630276   5.671360   5.765875   5.821878   5.921025   5.987770
-#> SC(n)    6.016522   5.985541   5.978161   6.126287   6.327844   6.490887   6.697076   6.870863
-#> FPE(n) 328.386797 266.501718 221.456225 215.003864 220.219244 217.067620 223.429380 222.685797
-#>                 9         10
-#> AIC(n)   5.433963   5.476516
-#> HQ(n)    6.089126   6.202507
-#> SC(n)    7.079260   7.299683
-#> FPE(n) 229.808426 240.084376
+#>                 1          2          3          4          5          6
+#> AIC(n)   5.810223   5.617282   5.427760   5.389413   5.407765   5.381829
+#> HQ(n)    5.898758   5.776646   5.657953   5.690434   5.779614   5.824507
+#> SC(n)    6.032560   6.017490   6.005838   6.145361   6.341582   6.493517
+#> FPE(n) 333.696100 275.153456 227.671078 219.144228 223.265640 217.639133
+#>                 7          8          9         10
+#> AIC(n)   5.409877   5.394900   5.421375   5.460761
+#> HQ(n)    5.923383   5.979235   6.076538   6.186753
+#> SC(n)    6.699434   6.862328   7.066673   7.283929
+#> FPE(n) 223.956824 220.793226 226.933863 236.331677
 ```
 
 The selection thus suggests we should estimate a factor model with $r = 4$ factors and $p = 3$ lags^[Some authors like Doz, Giannone, and Reichlin (2012) additionally allow the number of transition error processes, termed 'dynamic factors' and given an extra parameter $q$, to be less than the number of 'static factors' $r$. I find this terminology confusing and the feature not very useful for most practical purposes, thus I have not implemented it in *dfms*.]. Before estimating the model I note that *dfms* does not deal with seasonality in series, thus it is recommended to also seasonally adjust data, e.g. using the *seasonal* package before estimation. BM14 only use seasonally adjusted series, thus this is not necessary with the example data provided.
@@ -136,16 +138,16 @@ print(model_m)
 #> Dynamic Factor Model: n = 92, T = 356, r = 4, p = 3, %NA = 25.8366
 #>
 #> Factor Transition Matrix [A]
-#>      L1.f1   L1.f2   L1.f3   L1.f4   L2.f1   L2.f2   L2.f3   L2.f4   L3.f1   L3.f2   L3.f3
-#> f1  0.4139 -0.0122  0.7875  0.3325 -0.0914 -0.1474  0.1859 -0.3054  0.3228 -0.0710  0.0023
-#> f2 -0.1358  0.2381  0.1742  0.2223 -0.0090 -0.1529 -0.0251 -0.0191  0.1530  0.1581  0.0549
-#> f3  0.3392  0.2566 -0.0463 -0.4133 -0.1421 -0.0714 -0.2022  0.1173 -0.1204  0.0284  0.1685
-#> f4  0.3268  0.1578 -0.1243  0.2149  0.0107  0.0064 -0.0746 -0.0236 -0.1655 -0.0427 -0.1069
-#>      L3.f4
-#> f1  0.1806
-#> f2 -0.0381
-#> f3  0.1195
-#> f4  0.0079
+#>      L1.f1   L1.f2   L1.f3   L1.f4   L2.f1   L2.f2   L2.f3   L2.f4   L3.f1
+#> f1  0.4720 -0.1297  0.8460  0.2098 -0.0733 -0.1436 -0.0595  0.1565  0.2356
+#> f2 -0.1612  0.1699  0.2389  0.1598  0.0641 -0.1341 -0.0542  0.1287  0.1336
+#> f3  0.3965  0.3264  0.0213 -0.3033 -0.1542 -0.0467 -0.1484 -0.0150 -0.1172
+#> f4  0.1096  0.1601 -0.1578  0.2485 -0.0365 -0.0563 -0.0230 -0.1117 -0.0719
+#>      L3.f2   L3.f3   L3.f4
+#> f1 -0.0803 -0.0386  0.0408
+#> f2  0.1347 -0.0024 -0.0342
+#> f3 -0.0087  0.1767  0.0249
+#> f4  0.0307  0.0662 -0.0035
 plot(model_m)
 ```
 
@@ -156,7 +158,6 @@ The model can be investigated using `summary()`, which returns an object of clas
 
 ``` r
 dfm_summary <- summary(model_m)
-#> Warning in sqrt(1 - acm^2): NaNs produced
 print(dfm_summary) # Large model with > 40 series: defaults to compact = 2
 #> Dynamic Factor Model: n = 92, T = 356, r = 4, p = 3, %NA = 25.8366
 #>
@@ -164,44 +165,44 @@ print(dfm_summary) # Large model with > 40 series: defaults to compact = 2
 #>
 #> Summary Statistics of Factors [F]
 #>       N     Mean   Median      SD       Min      Max
-#> f1  356   -0.054   0.3333  4.6456  -20.9539  13.2308
-#> f2  356   -0.031  -0.0728  2.6379    -9.317   6.9993
-#> f3  356  -0.0504   0.0814  3.5123    -13.65   17.588
-#> f4  356  -0.1345  -0.1719  2.4508   -9.8979  10.2893
+#> f1  356  -0.0448   0.3455  4.4505  -21.9265  11.0306
+#> f2  356  -0.0319  -0.0892    2.68   -9.9549   7.4988
+#> f3  356  -0.1032  -0.0593  3.2891  -12.0969  16.2455
+#> f4  356  -0.0118    0.089   2.161   -8.2883  10.7219
 #>
 #> Factor Transition Matrix [A]
-#>      L1.f1    L1.f2    L1.f3   L1.f4     L2.f1     L2.f2    L2.f3    L2.f4   L3.f1    L3.f2
-#> f1  0.4139 -0.01222  0.78747  0.3325 -0.091402 -0.147358  0.18593 -0.30539  0.3228 -0.07104
-#> f2 -0.1358  0.23813  0.17418  0.2223 -0.009044 -0.152925 -0.02514 -0.01912  0.1530  0.15809
-#> f3  0.3392  0.25655 -0.04625 -0.4133 -0.142128 -0.071381 -0.20221  0.11734 -0.1204  0.02844
-#> f4  0.3268  0.15782 -0.12431  0.2149  0.010684  0.006446 -0.07456 -0.02356 -0.1655 -0.04269
-#>        L3.f3     L3.f4
-#> f1  0.002269  0.180614
-#> f2  0.054876 -0.038129
-#> f3  0.168495  0.119479
-#> f4 -0.106921  0.007872
+#>      L1.f1   L1.f2    L1.f3   L1.f4    L2.f1    L2.f2    L2.f3    L2.f4   L3.f1
+#> f1  0.4720 -0.1297  0.84605  0.2098 -0.07334 -0.14356 -0.05950  0.15645  0.2356
+#> f2 -0.1612  0.1699  0.23889  0.1598  0.06406 -0.13413 -0.05415  0.12869  0.1336
+#> f3  0.3965  0.3264  0.02128 -0.3033 -0.15424 -0.04669 -0.14839 -0.01495 -0.1172
+#> f4  0.1096  0.1601 -0.15776  0.2485 -0.03655 -0.05626 -0.02304 -0.11169 -0.0719
+#>        L3.f2     L3.f3     L3.f4
+#> f1 -0.080320 -0.038592  0.040812
+#> f2  0.134692 -0.002391 -0.034215
+#> f3 -0.008694  0.176663  0.024876
+#> f4  0.030716  0.066201 -0.003465
 #>
 #> Factor Covariance Matrix [cov(F)]
 #>           f1        f2        f3        f4
-#> f1  21.5818    1.9628*  -4.9668*  -1.5043*
-#> f2   1.9628*   6.9585   -2.7590*  -1.5049*
-#> f3  -4.9668*  -2.7590*  12.3359    2.9879*
-#> f4  -1.5043*  -1.5049*   2.9879*   6.0067
+#> f1  19.8067    2.0846*  -3.4700*  -2.1094*
+#> f2   2.0846*   7.1822   -2.8725*  -1.0631*
+#> f3  -3.4700*  -2.8725*  10.8182    1.9286*
+#> f4  -2.1094*  -1.0631*   1.9286*   4.6701
 #>
 #> Factor Transition Error Covariance Matrix [Q]
 #>         u1      u2      u3      u4
-#> u1  9.3698  0.3902 -2.7169 -2.0670
-#> u2  0.3902  5.3407 -1.0810 -0.7602
-#> u3 -2.7169 -1.0810  7.2794  1.2365
-#> u4 -2.0670 -0.7602  1.2365  4.1717
+#> u1  9.0178  0.3303 -3.0764 -1.0182
+#> u2  0.3303  5.4425 -1.3095 -0.5051
+#> u3 -3.0764 -1.3095  7.0230  0.8639
+#> u4 -1.0182 -0.5051  0.8639  3.8005
 #>
 #> Summary of Residual AR(1) Serial Correlations
 #>    N     Mean   Median      SD      Min     Max
-#>   92  -0.0314  -0.0657  0.3047  -0.5076  0.6918
+#>   92  -0.0409  -0.0782  0.2959  -0.5073  0.6858
 #>
 #> Summary of Individual R-Squared's
 #>    N    Mean  Median      SD     Min     Max
-#>   92  0.3783  0.3257  0.2866  0.0049  0.9976
+#>   92  0.3712   0.299  0.2888  0.0067  0.9978
 
 # Can request more detailed printouts
 # print(dfm_summary, compact = 1)
@@ -243,12 +244,12 @@ The factor estimates themselves can be extracted in a data frame using `as.data.
 # Default: all estimates in long format
 head(as.data.frame(model_m, time = index(BM14_M_diff)))
 #>   Method Factor       Time      Value
-#> 1    PCA     f1 1980-02-29  1.2337752
-#> 2    PCA     f1 1980-03-31  0.3211015
-#> 3    PCA     f1 1980-04-30 -1.5238335
-#> 4    PCA     f1 1980-05-31 -1.5166031
-#> 5    PCA     f1 1980-06-30 -0.2327899
-#> 6    PCA     f1 1980-07-31  0.3928228
+#> 1    PCA     f1 1980-02-29  1.1503013
+#> 2    PCA     f1 1980-03-31  0.3374613
+#> 3    PCA     f1 1980-04-30 -1.4905337
+#> 4    PCA     f1 1980-05-31 -1.5360036
+#> 5    PCA     f1 1980-06-30 -0.2828433
+#> 6    PCA     f1 1980-07-31  0.3385403
 ```
 
 ## Forecasting
@@ -264,46 +265,50 @@ print(fc)
 #>
 #> Factor Forecasts
 #>        f1     f2      f3      f4
-#> 1  4.4600 0.7991 -0.0984 -0.2691
-#> 2  4.1010 0.5169  0.8266 -0.3904
-#> 3  2.3757 0.4360  0.9863  0.5066
-#> 4  3.0793 0.7497 -0.7329  0.0622
-#> 5  1.6748 0.2933  0.3500  0.3795
-#> 6  1.3739 0.3297  0.0878  0.2092
-#> 7  1.4066 0.4247 -0.2905  0.0570
-#> 8  0.7346 0.1105  0.2751  0.2562
-#> 9  0.8001 0.2191 -0.1221  0.0672
-#> 10 0.5777 0.1661 -0.0318  0.0882
-#> 11 0.3690 0.0714  0.0985  0.1017
-#> 12 0.4077 0.1229 -0.0829  0.0208
+#> 1  3.4698 1.7276  0.2706 -0.9064
+#> 2  2.4379 0.0305  1.3119 -0.0097
+#> 3  1.6576 0.3182  0.7247  0.1037
+#> 4  1.7445 0.7829 -0.2230 -0.1513
+#> 5  0.8281 0.1390  0.5545  0.1199
+#> 6  0.9576 0.3001  0.0126 -0.0923
+#> 7  0.6599 0.2489  0.0333 -0.0518
+#> 8  0.3354 0.0681  0.1999  0.0332
+#> 9  0.4286 0.1824 -0.0830 -0.0672
+#> 10 0.1853 0.0605  0.0882  0.0107
+#> 11 0.1605 0.0544  0.0268 -0.0067
+#> 12 0.1509 0.0734 -0.0288 -0.0235
 #>
 #> Series Forecasts
-#>    ip_total ip_tot_cstr ip_tot_cstr_en ip_constr ip_im_goods ip_capital ip_d_cstr ip_nd_cons
-#> 1    0.9055      0.9232         0.9581    0.2297      0.9016     0.7424    0.6656     0.5287
-#>      ip_en ip_en_2 ip_manuf ip_metals ip_chemicals ip_electric ip_machinery ip_paper
-#> 1   0.0300  0.0720   0.9686    0.6876       0.6051      0.7846       0.6228   0.5709
-#>    ip_plastic new_cars orders ret_turnover_defl ecs_ec_sent_ind ecs_ind_conf
-#> 1      0.7460   0.1033 0.5756            0.0163          0.9179       0.9392
-#>    ecs_ind_order_book ecs_ind_stocks ecs_ind_prod_exp ecs_ind_prod_rec_m ecs_ind_x_orders
-#> 1              0.8858        -0.6206           0.7372             0.6142           0.7822
+#>    ip_total ip_tot_cstr ip_tot_cstr_en ip_constr ip_im_goods ip_capital
+#> 1    0.7985      0.7887         0.8726    0.1194      0.7258     0.7111
+#>    ip_d_cstr ip_nd_cons   ip_en ip_en_2 ip_manuf ip_metals ip_chemicals
+#> 1     0.5883     0.5218  0.0374  0.0929   0.8833    0.5871       0.4322
+#>    ip_electric ip_machinery ip_paper ip_plastic new_cars orders
+#> 1       0.7411       0.5961   0.4887     0.6648  -0.0008 0.5094
+#>    ret_turnover_defl ecs_ec_sent_ind ecs_ind_conf ecs_ind_order_book
+#> 1            -0.0084          0.7389       0.6889             0.6802
+#>    ecs_ind_stocks ecs_ind_prod_exp ecs_ind_prod_rec_m ecs_ind_x_orders
+#> 1         -0.4598           0.5100             0.4842           0.5767
 #>    ecs_ind_empl_exp ecs_cons_conf ecs_cons_sit_over_next_12 ecs_cons_exp_unempl
-#> 1            0.6932        0.6451                    0.5826             -0.5907
+#> 1            0.5251        0.5918                    0.5372             -0.4983
 #>    ecs_cons_gen_last_12m ecs_cstr_conf ecs_cstr_order_books ecs_cstr_empl_exp
-#> 1                 0.6125        0.3601               0.2798            0.2974
+#> 1                 0.6448        0.3574               0.2607            0.3097
 #>    ecs_cstr_prod_recent ecs_ret_tr_conf ecs_ret_tr_bus_sit ecs_ret_tr_stocks
-#> 1                0.2569          0.2343             0.1304           -0.0438
-#>    ecs_ret_tr_exp_bus ecs_ret_tr_empl ecs_serv_conf ecs_serv_empl_exp pms_comp_output
-#> 1              0.2883          0.1717        0.5419            0.4216          0.5936
-#>    pms_comp_empl pms_pmi pms_manuf_empl pms_manuf_output pms_manuf_product pms_serv_out
-#> 1         0.5765  0.6576         0.6838           0.5825            0.3972       0.4842
-#>    pms_serv_empl pms_serv_new_bus pms_serv_product     urx empl_total empl_tot_xc empl_cstr
-#> 1         0.3745           0.5237           0.3316 -0.4692     0.4548      0.2340    0.5819
-#>    empl_manuf extra_ea_trade_exp_val intra_ea_trade_exp_val extra_ea_trade_imp_val
-#> 1      0.2549                 0.3973                 0.3731                 0.2520
-#>    intra_ea_trade_imp_val  us_ip  us_urx us_empl us_retail_sales us_ip_manuf_exp us_cons_exp
-#> 1                  0.3477 0.4234 -0.3765  0.2862          0.2671          0.1714      0.1539
-#>    us_r3_m us_r10_year
-#> 1   0.3824      0.3136
+#> 1                0.2582          0.2149             0.1320           -0.0292
+#>    ecs_ret_tr_exp_bus ecs_ret_tr_empl ecs_serv_conf ecs_serv_empl_exp
+#> 1              0.2545          0.1380        0.4420            0.3889
+#>    pms_comp_output pms_comp_empl pms_pmi pms_manuf_empl pms_manuf_output
+#> 1           0.5143        0.4510  0.4805         0.5285           0.4470
+#>    pms_manuf_product pms_serv_out pms_serv_empl pms_serv_new_bus
+#> 1             0.2551       0.4515        0.3026           0.4434
+#>    pms_serv_product     urx empl_total empl_tot_xc empl_cstr empl_manuf
+#> 1            0.2254 -0.4247     0.4582      0.2921    0.5706     0.3040
+#>    extra_ea_trade_exp_val intra_ea_trade_exp_val extra_ea_trade_imp_val
+#> 1                  0.3859                 0.3464                 0.1529
+#>    intra_ea_trade_imp_val  us_ip  us_urx us_empl us_retail_sales
+#> 1                  0.3410 0.3363 -0.3407  0.2387          0.1015
+#>    us_ip_manuf_exp us_cons_exp us_r3_m us_r10_year
+#> 1           0.0451      0.0759  0.2387      0.1474
 #>  [ reached 'max' / getOption("max.print") -- omitted 11 rows and 22 columns ]
 ```
 
@@ -324,13 +329,13 @@ The forecasts can be retrieved in data frame using `as.data.frame()`. Again the 
 ``` r
 # Factor forecasts in wide format
 head(as.data.frame(fc, pivot = "wide"))
-#>   Time Forecast          f1          f2        f3         f4
-#> 1    1    FALSE   6.8690809 -1.34246514  3.441482  1.0535954
-#> 2    2    FALSE  -3.7001043 -8.58051260 -6.924850  6.8407922
-#> 3    3    FALSE -17.3898728 -0.39832405 -5.701603 -4.0826421
-#> 4    4    FALSE -17.7877846  3.48235068 -1.198272 -9.8978618
-#> 5    5    FALSE  -8.2124387  0.74239760  4.057838 -5.5472619
-#> 6    6    FALSE  -0.3234256 -0.09166592  5.033747 -0.9623612
+#>   Time Forecast         f1         f2         f3          f4
+#> 1    1    FALSE   4.207651 -1.6552707  3.2190834 -1.82663141
+#> 2    2    FALSE  -3.656458 -6.6178403 -3.9121446 -0.05762001
+#> 3    3    FALSE -14.486337 -0.6573393 -6.8663850  1.69525122
+#> 4    4    FALSE -14.794458  3.1573790 -6.4820328  1.70916785
+#> 5    5    FALSE  -8.191696  0.5563773 -0.1840816  0.98407541
+#> 6    6    FALSE  -1.357927 -0.3805697  3.5068964 -0.05346754
 ```
 
 ## Estimation with Mixed Frequency
@@ -348,14 +353,14 @@ In the absence of such adjustments to the algorithm, or other methods of interpo
 ``` r
 # Quarterly series from BM14
 head(BM14_Q, 3)
-#>                 gdp priv_cons   invest   export   import     empl prductivity capacity
-#> 1980-03-31 2.632160  2.592850 2.516355 2.506821 2.505304 2.457959          NA       NA
-#> 1980-06-30 2.631821  2.592391 2.514986 2.503178 2.503075 2.458010          NA       NA
-#> 1980-09-30 2.631780  2.592931 2.514673 2.502228 2.503705 2.458013          NA       NA
-#>              gdp_us
-#> 1980-03-31 2.161499
-#> 1980-06-30 2.159112
-#> 1980-09-30 2.158896
+#>                gdp priv_cons   invest   export   import     empl prductivity
+#> 1980-03-31 1092266  639100.2 238798.3 212326.1 208414.9 118296.6          NA
+#> 1980-06-30 1087137  635191.5 234788.5 203062.0 202807.3 118366.6          NA
+#> 1980-09-30 1086518  639791.6 233879.2 200720.5 204375.7 118370.7          NA
+#>            capacity gdp_us
+#> 1980-03-31       NA 5908.5
+#> 1980-06-30       NA 5787.4
+#> 1980-09-30       NA 5776.6
 # Pre-processing the data
 BM14_Q[, BM14_Models$log_trans[BM14_Models$freq == "Q"]] %<>% log()
 BM14_Q_diff <- diff(BM14_Q)
@@ -364,23 +369,23 @@ BM14_diff <- merge(BM14_M_diff, BM14_Q_diff)
 
 # Estimating the model with 5 factors and 3 lags using BM14's EM algorithm
 model_mq <- DFM(BM14_diff, r = 5, p = 3, quarterly.vars = colnames(BM14_Q))
-#> Converged after 33 iterations.
+#> Converged after 38 iterations.
 print(model_mq)
 #> Mixed Frequency Dynamic Factor Model
 #> n = 101, nm = 92, nq = 9, T = 356, r = 5, p = 3
 #> %NA = 29.7363, %NAm = 25.8366
 #>
 #> Factor Transition Matrix [A]
-#>      L1.f1   L1.f2   L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4   L2.f5   L3.f1
-#> f1  0.4038 -0.2905  0.5106 -0.3668  0.3582 -0.0201  0.1704 -0.1055 -0.3729 -0.2237  0.3403
-#> f2 -0.1359  0.4813 -0.1610 -0.0835  0.0551  0.0894 -0.0312  0.0059 -0.0330  0.2461  0.1384
-#> f3  0.1962  0.0884  0.3432  0.1038 -0.0821 -0.1337 -0.0121 -0.2337  0.0901 -0.1168 -0.0139
-#> f4 -0.2052 -0.1555  0.1237 -0.0669  0.5170  0.0329 -0.0413  0.0692 -0.2223 -0.1077  0.0239
-#>      L3.f2   L3.f3   L3.f4   L3.f5
-#> f1 -0.0910  0.0940  0.0106  0.1322
-#> f2  0.2373  0.1304 -0.1657  0.0100
-#> f3 -0.1081  0.1836  0.1080 -0.0727
-#> f4 -0.1317 -0.0602  0.1138 -0.1394
+#>      L1.f1   L1.f2   L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4
+#> f1  0.4708 -0.3687  0.5429 -0.4733  0.3750 -0.0218  0.1879 -0.2320 -0.0908
+#> f2 -0.1221  0.4502 -0.1154 -0.0532  0.1267  0.0760 -0.0222  0.0134 -0.0812
+#> f3  0.2307  0.0734  0.3640  0.0699 -0.1341 -0.0861 -0.0411 -0.2088  0.1625
+#> f4 -0.2945 -0.1241  0.0983 -0.1310  0.4218  0.0420 -0.0821  0.0011 -0.1223
+#>      L2.f5   L3.f1   L3.f2   L3.f3   L3.f4   L3.f5
+#> f1  0.2208  0.2400 -0.0192 -0.0135  0.0222  0.1192
+#> f2  0.1120  0.1520  0.2560  0.0902 -0.1030  0.0622
+#> f3 -0.0294 -0.0405 -0.1029  0.1105  0.1294 -0.0740
+#> f4  0.1399  0.0546 -0.0719 -0.0375  0.0937 -0.0393
 #>  [ reached 'max' / getOption("max.print") -- omitted 1 row ]
 plot(model_mq)
 ```
@@ -406,19 +411,19 @@ print(model_mq_ar1)
 #> Mixed Frequency Dynamic Factor Model
 #> n = 48, nm = 39, nq = 9, T = 356, r = 5, p = 3
 #> %NA = 32.6135, %NAm = 24.0781
-#>    with AR(1) errors: mean(abs(rho)) = 0.262
+#>    with AR(1) errors: mean(abs(rho)) = 0.247
 #>
 #> Factor Transition Matrix [A]
-#>      L1.f1   L1.f2  L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4   L2.f5   L3.f1
-#> f1  1.3215 -0.5413 0.1691 -0.5893  0.1477 -0.5107  0.5863  0.1646  0.1568 -0.1492  0.0185
-#> f2 -0.1156  0.4177 0.1762 -0.2619  0.0895  0.0889 -0.0066  0.0144 -0.0043  0.0285 -0.2113
-#> f3 -0.2913  0.3117 0.3426  0.3239 -0.2416  1.1182 -1.0212 -0.1275 -0.4937 -0.1119 -0.9063
-#> f4  0.1784 -0.0789 0.1831  0.0182 -0.2895 -0.3356  0.2854 -0.0259 -0.0285 -0.0916  0.1251
-#>      L3.f2   L3.f3   L3.f4   L3.f5
-#> f1 -0.0343 -0.0809 -0.0262 -0.1292
-#> f2  0.3440 -0.0407  0.1760 -0.1395
-#> f3  0.6023  0.2533  0.0171 -0.1862
-#> f4 -0.0359 -0.0976  0.1304  0.1229
+#>      L1.f1   L1.f2  L1.f3   L1.f4   L1.f5   L2.f1   L2.f2   L2.f3   L2.f4
+#> f1  1.5181 -0.7996 0.2556 -0.7696 -0.1600 -0.7619  0.7531  0.1215  0.1688
+#> f2  0.0008  0.3851 0.1875 -0.2353  0.1057 -0.0847  0.0562 -0.0027 -0.0267
+#> f3 -0.4205  0.4054 0.3039  0.3131  0.0309  1.4888 -1.2845 -0.0796 -0.6477
+#> f4  0.4878 -0.4033 0.2276 -0.1862 -0.4208 -0.9288  0.7581 -0.0409  0.1649
+#>      L2.f5   L3.f1   L3.f2   L3.f3  L3.f4   L3.f5
+#> f1 -0.0141  0.0324  0.0437 -0.0491 0.0148  0.0036
+#> f2  0.0494 -0.1477  0.3319 -0.0067 0.1655 -0.1154
+#> f3 -0.2980 -1.1324  0.8077  0.1625 0.2025 -0.0249
+#> f4  0.0515  0.3656 -0.1701 -0.0411 0.0554  0.1185
 #>  [ reached 'max' / getOption("max.print") -- omitted 1 row ]
 ```
 
@@ -428,15 +433,17 @@ The estimated AR(1) coefficients ($\rho$) for each series are stored in the `rho
 ``` r
 # AR(1) coefficients for the first 10 series
 head(model_mq_ar1$rho, 10)
-#>       ip_tot_cstr         ip_constr       ip_im_goods        ip_capital         ip_d_cstr
-#>        -0.4930859        -0.3859705        -0.2902739        -0.3914880        -0.2668469
-#>        ip_nd_cons             ip_en          new_cars            orders ret_turnover_defl
-#>        -0.3202793        -0.3268949        -0.4200600        -0.4316412        -0.4973194
+#>       ip_tot_cstr         ip_constr       ip_im_goods        ip_capital
+#>        -0.5378604        -0.3910934        -0.2072613        -0.3878450
+#>         ip_d_cstr        ip_nd_cons             ip_en          new_cars
+#>        -0.2050094        -0.2940285        -0.3265107        -0.4278436
+#>            orders ret_turnover_defl
+#>        -0.4267393        -0.5019382
 
 # Summary of AR(1) coefficients
 summary(model_mq_ar1$rho)
 #>     Min.  1st Qu.   Median     Mean  3rd Qu.     Max.
-#> -0.60839 -0.28946 -0.13638 -0.08143  0.19829  0.67993
+#> -0.57065 -0.32725 -0.13328 -0.11662  0.06206  0.53190
 ```
 
 The estimated observation errors are available in the `e` element.
@@ -470,40 +477,47 @@ model_mq_ar1$rm.rows # Previous model removed first row
 #> [1] 1
 X_old <- BM14_med_diff[-model_mq_ar1$rm.rows, ]
 tail(X_old, 3) # See current ragged edge
-#>            ip_tot_cstr    ip_constr  ip_im_goods   ip_capital    ip_d_cstr    ip_nd_cons
-#> 2009-07-31 0.000285243 -0.002623227 0.0020305483 -0.002454670 0.0009548859  0.0004096236
-#>                   ip_en      new_cars      orders ret_turnover_defl ecs_ec_sent_ind
-#> 2009-07-31 0.0001183144 -0.0005719138 0.002943768     -0.0001764322        2.800003
-#>            ecs_ind_conf ecs_ind_prod_exp ecs_ind_x_orders ecs_ind_empl_exp ecs_cons_conf
-#> 2009-07-31     2.100000         2.400001         1.100002        1.7999992           2.1
-#>            ecs_cstr_conf ecs_ret_tr_conf ecs_serv_conf ecs_serv_empl_exp pms_pmi pms_serv_out
-#> 2009-07-31     0.2999992       3.6999998      2.299999               1.5    3.63         1.04
-#>                  urx empl_total extra_ea_trade_exp_val extra_ea_trade_imp_val       us_ip
-#> 2009-07-31 0.1056456         NA           0.0007397515          -5.587142e-05 0.001372389
-#>            us_ip_manuf_exp us_cons_exp           m3         loans     ir_long    ir_short
-#> 2009-07-31               6        -6.0 3.041118e-04 -8.497176e-05 -0.20008969 -0.25295257
-#>                  eer     exr_usd      euro325       dow_j   raw_mat_en raw_mat_oil_fwd gdp
-#> 2009-07-31 0.1361271 0.007124111 0.0006282595 0.000502753 -0.001999095     -0.01216823  NA
-#>            priv_cons invest export import empl prductivity   capacity gdp_us
-#> 2009-07-31        NA     NA     NA     NA   NA          NA         NA     NA
+#>            ip_tot_cstr   ip_constr ip_im_goods  ip_capital   ip_d_cstr
+#> 2009-07-31 0.001930901 -0.01777837  0.01341887 -0.01644107 0.006161617
+#>              ip_nd_cons        ip_en     new_cars     orders ret_turnover_defl
+#> 2009-07-31  0.002890001 0.0008154686 -0.020652758 0.01971574      -0.001246660
+#>            ecs_ec_sent_ind ecs_ind_conf ecs_ind_prod_exp ecs_ind_x_orders
+#> 2009-07-31        2.800003     2.100000         2.400001         1.100002
+#>            ecs_ind_empl_exp ecs_cons_conf ecs_cstr_conf ecs_ret_tr_conf
+#> 2009-07-31        1.7999992           2.1     0.2999992       3.6999998
+#>            ecs_serv_conf ecs_serv_empl_exp pms_pmi pms_serv_out       urx
+#> 2009-07-31      2.299999               1.5    3.63         1.04 0.1056456
+#>            empl_total extra_ea_trade_exp_val extra_ea_trade_imp_val       us_ip
+#> 2009-07-31         NA              0.0398447           -0.002999766 0.009518834
+#>            us_ip_manuf_exp us_cons_exp           m3         loans     ir_long
+#> 2009-07-31               6        -6.0 0.0022759006 -0.0038317331 -0.20008969
+#>               ir_short       eer     exr_usd    euro325      dow_j  raw_mat_en
+#> 2009-07-31 -0.25295257 0.1361271 0.007124111 0.00576607 0.01004450 -0.01519175
+#>            raw_mat_oil_fwd gdp priv_cons invest export import empl prductivity
+#> 2009-07-31     -0.06373485  NA        NA     NA     NA     NA   NA          NA
+#>              capacity gdp_us
+#> 2009-07-31         NA     NA
 #>  [ reached 'max' / getOption("max.print") -- omitted 2 rows ]
 (obscurr <- colnames(X_old)[is.finite(tail(X_old, 1))]) # Observe current
-#>  [1] "new_cars"          "ecs_ec_sent_ind"   "ecs_ind_conf"      "ecs_ind_prod_exp"
-#>  [5] "ecs_ind_x_orders"  "ecs_ind_empl_exp"  "ecs_cons_conf"     "ecs_cstr_conf"
-#>  [9] "ecs_ret_tr_conf"   "ecs_serv_conf"     "ecs_serv_empl_exp" "pms_pmi"
-#> [13] "pms_serv_out"      "us_ip_manuf_exp"   "us_cons_exp"       "ir_long"
-#> [17] "ir_short"          "eer"               "exr_usd"           "euro325"
-#> [21] "dow_j"             "raw_mat_en"        "raw_mat_oil_fwd"   "capacity"
+#>  [1] "new_cars"          "ecs_ec_sent_ind"   "ecs_ind_conf"
+#>  [4] "ecs_ind_prod_exp"  "ecs_ind_x_orders"  "ecs_ind_empl_exp"
+#>  [7] "ecs_cons_conf"     "ecs_cstr_conf"     "ecs_ret_tr_conf"
+#> [10] "ecs_serv_conf"     "ecs_serv_empl_exp" "pms_pmi"
+#> [13] "pms_serv_out"      "us_ip_manuf_exp"   "us_cons_exp"
+#> [16] "ir_long"           "ir_short"          "eer"
+#> [19] "exr_usd"           "euro325"           "dow_j"
+#> [22] "raw_mat_en"        "raw_mat_oil_fwd"   "capacity"
 # Set some observed values to NA
 set.seed(1)
 X_old[nrow(X_old), sample(obscurr, 10)] <- NA
-# Also check series missing the previous observation and set some to NA
+# Also set some of the latest values of series last observed in the previous period to NA
 (obsprev <- colnames(X_old)[is.finite(tail(X_old, 2)[1, ])] |> setdiff(obscurr))
-#>  [1] "ip_tot_cstr"       "ip_im_goods"       "ip_capital"        "ip_d_cstr"
-#>  [5] "ip_nd_cons"        "ip_en"             "ret_turnover_defl" "urx"
-#>  [9] "us_ip"             "m3"                "loans"
+#>  [1] "ip_tot_cstr"       "ip_im_goods"       "ip_capital"
+#>  [4] "ip_d_cstr"         "ip_nd_cons"        "ip_en"
+#>  [7] "ret_turnover_defl" "urx"               "us_ip"
+#> [10] "m3"                "loans"
 set.seed(1)
-X_old[nrow(X_old), sample(obsprev, 4)] <- NA
+X_old[nrow(X_old) - 1, sample(obsprev, 4)] <- NA
 
 # Estimating same DFM on old vintage
 model_mq_ar1_old <- model_mq_ar1$call
@@ -521,30 +535,30 @@ print(news_gdp)
 #> DFM News
 #> Target variable: gdp
 #> Target time: 356
-#> Old forecast: 1e-04
-#> New forecast: 1e-04
-#> Revision: 0
+#> Old forecast: 0.0054
+#> New forecast: 0.0066
+#> Revision: 0.0011
 #> Standardized: FALSE
 # Verifying the news decomposition
 na.omit(news_gdp$news_df) |>
   transform(test1 = news - (actual - forecast), test2 = impact - news * gain)
-#>               series        actual      forecast          news          gain      gain_std
-#> 8           new_cars -0.0002384109 -0.0002167886 -2.162227e-05  7.379485e-04  1.032980e-06
-#> 11   ecs_ec_sent_ind  2.0000000000  1.9544155170  4.558448e-02  7.667486e-07  1.302062e-06
-#> 13  ecs_ind_prod_exp  0.5000000000  2.6387291274 -2.138729e+00 -9.684502e-07 -2.125806e-06
-#> 14  ecs_ind_x_orders  1.5000000000  0.9235600067  5.764400e-01  1.336228e-06  3.272888e-06
-#> 16     ecs_cons_conf  3.0000000000  1.4263128445  1.573687e+00  6.372557e-07  9.474786e-07
-#> 20 ecs_serv_empl_exp  1.3999996185  0.6240537062  7.759459e-01  3.695631e-07  9.496770e-07
-#> 28   us_ip_manuf_exp -7.0000000000  6.2379822501 -1.323798e+01 -1.117836e-07 -9.664301e-07
-#>           impact test1 test2
-#> 8  -1.595612e-08     0     0
-#> 11  3.495184e-08     0     0
-#> 13  2.071253e-06     0     0
-#> 14  7.702555e-07     0     0
-#> 16  1.002841e-06     0     0
-#> 20  2.867610e-07     0     0
-#> 28  1.479789e-06     0     0
-#>  [ reached 'max' / getOption("max.print") -- omitted 3 rows ]
+#>               series       actual     forecast         news          gain
+#> 1        ip_tot_cstr  0.009399179  0.004790933  0.004608246  8.074048e-02
+#> 5          ip_d_cstr  0.051764444 -0.003115712  0.054880156  9.873134e-03
+#> 8           new_cars -0.008605272  0.009772042 -0.018377315  3.828148e-03
+#> 10 ret_turnover_defl -0.002901152 -0.001485499 -0.001415653  3.166176e-03
+#> 11   ecs_ec_sent_ind  2.000000000  1.670905446  0.329094554  2.076658e-05
+#> 13  ecs_ind_prod_exp  0.500000000  2.114122257 -1.614122257 -7.726492e-05
+#> 14  ecs_ind_x_orders  1.500000000  0.905122494  0.594877506  4.784326e-05
+#>         gain_std        impact test1        test2
+#> 1   7.487942e-04  3.720720e-04     0 0.000000e+00
+#> 5   1.721586e-04  5.418391e-04     0 0.000000e+00
+#> 8   1.925893e-04 -7.035108e-05     0 0.000000e+00
+#> 10  3.764322e-05 -4.482207e-06     0 0.000000e+00
+#> 11  3.526499e-05  6.834169e-06     0 8.470329e-22
+#> 13 -1.696011e-04  1.247150e-04     0 0.000000e+00
+#> 14  1.171848e-04  2.846088e-05     0 0.000000e+00
+#>  [ reached 'max' / getOption("max.print") -- omitted 7 rows ]
 
 # Now computing news for all quarterly variables
 news_qvars <- news(model_mq_ar1_old, model_mq_ar1, target.vars = Q_vars_med)
@@ -554,34 +568,64 @@ print(news_qvars)
 #> Targets: 9
 #> Standardized: FALSE
 #>               y_old   y_new revision
-#> gdp          0.0001  0.0001   0.0000
-#> priv_cons    0.0000  0.0000   0.0000
-#> invest      -0.0002 -0.0002   0.0000
-#> export       0.0003  0.0003   0.0000
-#> import      -0.0001 -0.0001   0.0000
-#> empl        -0.0001 -0.0001   0.0000
-#> prductivity  0.5660  0.5803   0.0143
-#> capacity    -0.8002 -0.8000   0.0002
-#> gdp_us       0.0004  0.0004   0.0000
+#> gdp          0.0054  0.0066   0.0011
+#> priv_cons    0.0036  0.0044   0.0008
+#> invest      -0.0005  0.0017   0.0022
+#> export       0.0222  0.0264   0.0043
+#> import       0.0045  0.0075   0.0030
+#> empl        -0.0034 -0.0033   0.0001
+#> prductivity  0.6987  0.7985   0.0998
+#> capacity    -0.8000 -0.8000   0.0000
+#> gdp_us       0.0118  0.0118   0.0000
 # Data frame with details
 as.data.frame(news_qvars) |> na.omit() |> head()
-#>    target            series        actual      forecast          news          gain
-#> 8     gdp          new_cars -0.0002384109 -0.0002167886 -2.162227e-05  7.379485e-04
-#> 11    gdp   ecs_ec_sent_ind  2.0000000000  1.9544155170  4.558448e-02  7.667486e-07
-#> 13    gdp  ecs_ind_prod_exp  0.5000000000  2.6387291274 -2.138729e+00 -9.684502e-07
-#> 14    gdp  ecs_ind_x_orders  1.5000000000  0.9235600067  5.764400e-01  1.336228e-06
-#> 16    gdp     ecs_cons_conf  3.0000000000  1.4263128445  1.573687e+00  6.372557e-07
-#> 20    gdp ecs_serv_empl_exp  1.3999996185  0.6240537062  7.759459e-01  3.695631e-07
-#>         gain_std        impact
-#> 8   1.032980e-06 -1.595612e-08
-#> 11  1.302062e-06  3.495184e-08
-#> 13 -2.125806e-06  2.071253e-06
-#> 14  3.272888e-06  7.702555e-07
-#> 16  9.474786e-07  1.002841e-06
-#> 20  9.496770e-07  2.867610e-07
+#>    target            series       actual     forecast         news
+#> 1     gdp       ip_tot_cstr  0.009399179  0.004790933  0.004608246
+#> 5     gdp         ip_d_cstr  0.051764444 -0.003115712  0.054880156
+#> 8     gdp          new_cars -0.008605272  0.009772042 -0.018377315
+#> 10    gdp ret_turnover_defl -0.002901152 -0.001485499 -0.001415653
+#> 11    gdp   ecs_ec_sent_ind  2.000000000  1.670905446  0.329094554
+#> 13    gdp  ecs_ind_prod_exp  0.500000000  2.114122257 -1.614122257
+#>             gain      gain_std        impact
+#> 1   8.074048e-02  7.487942e-04  3.720720e-04
+#> 5   9.873134e-03  1.721586e-04  5.418391e-04
+#> 8   3.828148e-03  1.925893e-04 -7.035108e-05
+#> 10  3.166176e-03  3.764322e-05 -4.482207e-06
+#> 11  2.076658e-05  3.526499e-05  6.834169e-06
+#> 13 -7.726492e-05 -1.696011e-04  1.247150e-04
 ```
 
 Apart from the overall forecast revision, the `news()` function measures, for each series, the impact on the revision, which is a function of the news (innovation) multiplied by the gain (weight). The formula `impact` $=$ `news` $\times$ `gain` always holds, and `news` $=$ `actual` $-$ `forecast` holds if there is only one change to the series between vintages.
+
+The target period can also be after the end of the sample, in which case `news()` decomposes the revision of a true forecast. The sample ends in September 2009, so 3 periods ahead is December 2009. For quarterly variables, the target should be the last month of a quarter.
+
+
+``` r
+# News for the forecasts of all quarterly variables in the next quarter
+news_fcst <- news(model_mq_ar1_old, model_mq_ar1, t.fcst = nrow(X_old) + 3, target.vars = Q_vars_med)
+print(news_fcst)
+#> DFM News (Multiple Targets)
+#> Target time: 359
+#> Targets: 9
+#> Standardized: FALSE
+#>               y_old   y_new revision
+#> gdp          0.0066  0.0073   0.0008
+#> priv_cons    0.0039  0.0044   0.0006
+#> invest       0.0033  0.0050   0.0017
+#> export       0.0283  0.0306   0.0023
+#> import       0.0133  0.0154   0.0021
+#> empl        -0.0018 -0.0015   0.0002
+#> prductivity  0.6218  0.6732   0.0514
+#> capacity    -0.2133 -0.1625   0.0508
+#> gdp_us       0.0132  0.0132   0.0000
+# The new forecast is the same as from predict()
+predict(model_mq_ar1, h = 3, standardized = FALSE)$X_fcst[3, "gdp"]
+#>         gdp
+#> 0.007310699
+news_fcst$gdp$y_new
+#>         gdp
+#> 0.007310699
+```
 
 ## Additional Functions
 

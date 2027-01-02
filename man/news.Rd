@@ -42,7 +42,7 @@ news(object, ...)
 
 \item{comparison}{a \code{dfm} object or a new dataset for the updated vintage.}
 
-\item{t.fcst}{integer. Forecast target time index.}
+\item{t.fcst}{integer. Forecast target time index. Can be after the end of the sample, e.g. \code{nrow(object$X_imp) + 3} for a forecast 3 periods ahead. For quarterly targets this should be the last month of a quarter: in other months, the result refers to the 3 months ending in that month.}
 
 \item{target.vars}{Integer or character identifying target variables. Defaults to all variables.}
 
@@ -105,15 +105,27 @@ The function uses the system matrices and scaling from the new vintage. The old
 data are re-standardized to the new-vintage scale before smoothing so that
 innovations and gains are computed on a consistent scale. Set
 \code{standardized = FALSE} to report results on the original data scale.
+
+If \code{t.fcst} is \eqn{h} periods after the end of the sample \eqn{T}, the function decomposes
+the revision of a true forecast. The state is carried forward with the transition matrix as in
+\code{\link[=predict.dfm]{predict()}}, and since future shocks are independent of the data, \eqn{P_1} becomes \eqn{A^h P_1}, with
+\eqn{P_1} evaluated at \eqn{T}. The new forecast is thus equal to the one from \code{predict()} on the new vintage,
+except for monthly Two-Step models (\code{em.method = "none"}), where \code{predict()} uses factors smoothed with
+the initial parameters. The old forecast is not equal to the one from \code{predict()} on the old vintage, which also
+uses the parameters of the old vintage.
 }
 \note{
 This implementation is translated from the original MATLAB codes and is
-consistent with the BM2014 news decomposition formulas.
+consistent with the BM2014 news decomposition formulas. As in the original, only new releases are decomposed. If values that
+were already available in the old vintage have been revised, the impacts do not add up to the forecast revision, and a warning is issued.
+
+Both vintages need to start in the same period, but the new vintage may have additional periods at the end. These are treated as
+missing in the old vintage.
 If the model was estimated with \code{max.missing < 1} and
-\code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading or trailing rows with many missing values
-may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
-then \code{t.fcst} can become out of bounds. When \code{comparison} is provided
-as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (if present) and
+\code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading rows with many missing values and
+empty trailing rows may be removed by \code{DFM()}. \code{t.fcst} counts the remaining rows. If old and new vintages are both
+dfm objects, and they drop different leading rows, they are not aligned. When \code{comparison} is provided
+as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (except for rows at the end) and
 forces \code{max.missing = 1} for the re-estimation call to keep row alignment.
 To avoid issues, estimate both vintages with \code{max.missing = 1}.
 For mixed-frequency or idiosyncratic AR(1) models, \code{news()} relies on the full
@@ -156,6 +168,8 @@ res_mq <- news(dfm, X, t.fcst = 356, target.vars = "gdp")
 # See results
 print(res_mq)
 head(res_mq$news_df)
+# Forecast of GDP in the next quarter, 3 months after the end of the sample
+news(dfm, X, t.fcst = 359, target.vars = "gdp")
 }
 
 }

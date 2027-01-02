@@ -33,16 +33,16 @@ DFM(
 
 \item{idio.ar1}{logical. Model observation errors as AR(1) processes: \eqn{e_t = \rho e_{t-1} + v_t}{e(t) = rho e(t-1) + v(t)}. \emph{Note} that this substantially increases computation time, and is generally not needed if \code{n} is large (>30). See theoretical vignette for details.}
 
-\item{quarterly.vars}{character. Names of quarterly variables in \code{X} (if any). Monthly variables should be to the left of the quarterly variables in the data matrix and quarterly observations should be provided every 3rd period.}
+\item{quarterly.vars}{character. Names of quarterly variables in \code{X} (if any). Monthly variables should be to the left of the quarterly variables in the data matrix and quarterly observations should be provided every 3rd period, in the last month of the quarter.}
 
 \item{rQ}{character. Restrictions on the state (transition) covariance matrix (Q).}
 
-\item{rR}{character. Restrictions on the observation (measurement) covariance matrix (R).}
+\item{rR}{character. Restrictions on the observation (measurement) covariance matrix (R). \code{"none"} is not available with the \code{"BM"} algorithm, i.e. with missing data, quarterly variables or AR(1) errors (see \code{em.method}).}
 
 \item{em.method}{character. The implementation of the Expectation Maximization Algorithm used. The options are:
 \tabular{llll}{
 \code{"auto"} \tab\tab Automatic selection: \code{"BM"} if \code{anyNA(X)}, else \code{"DGR"}. \cr\cr
-\code{"DGR"} \tab\tab The classical EM implementation of Doz, Giannone and Reichlin (2012). This implementation is efficient and quite robust, missing values are removed on a casewise basis in the Kalman Filter and Smoother, but not explicitly accounted for in EM iterations. \cr\cr
+\code{"DGR"} \tab\tab The classical EM implementation of Doz, Giannone and Reichlin (2012). This implementation is efficient and quite robust, missing values are removed on a casewise basis in the Kalman Filter and Smoother, but not explicitly accounted for in EM iterations, where they are treated as zeros (the mean). This biases the estimates, thus \code{"DGR"} is only recommended for complete data. \cr\cr
 \code{"BM"} \tab\tab The modified EM algorithm of Banbura and Modugno (2014) which also accounts for missing data in the EM iterations. Optimal for datasets with systematically missing data e.g. datasets with ragged edges or series at different frequencies.  \cr\cr
 \code{"none"} \tab\tab Performs no EM iterations and just returns the Two-Step estimates from running the data through the Kalman Filter and Smoother once as in
 Doz, Giannone and Reichlin (2011) (the Kalman Filter is Initialized with system matrices obtained from a regression and VAR on PCA factor estimates).
@@ -53,11 +53,11 @@ This yields significant performance gains over the iterative methods. Final syst
 
 \item{max.iter}{integer. Maximum number of EM iterations.}
 
-\item{tol}{numeric. EM convergence tolerance.}
+\item{tol}{numeric. EM convergence tolerance. The default can stop early in models with few series, where the likelihood is flat: compare with the results from a smaller value such as \code{1e-6} (and a larger \code{max.iter}).}
 
 \item{pos.corr}{logical. Increase the likelihood that factors correlate positively with the data, by scaling the eigenvectors such that the principal components (used to initialize the Kalman Filter) co-vary positively with the row-means of the standardized data.}
 
-\item{check.increased}{logical. Check if likelihood has increased. Passed to \code{\link{em_converged}}. If \code{TRUE}, the algorithm only terminates if convergence was reached with decreasing likelihood.}
+\item{check.increased}{logical. Check if likelihood has increased. Passed to \code{\link{em_converged}}. If \code{TRUE}, the algorithm does not terminate in an iteration where the likelihood has decreased.}
 
 \item{save.full.state}{logical. Save full state-space matrices and smoothed states in \code{ss_full}? Set to \code{FALSE} to reduce object size.}
 }
@@ -81,10 +81,10 @@ A list-like object of class 'dfm' with the following elements:
 \item{\code{C}}{\eqn{n \times r}{n x r} observation matrix.}
 \item{\code{Q}}{\eqn{r \times r}{r x r} state (error) covariance matrix.}
 \item{\code{R}}{\eqn{n \times n}{n x n} observation (error) covariance matrix.}
-\item{\code{ss_full}}{list of full state-space matrices and full-state smoothing results used internally (\code{A}, \code{C}, \code{Q}, \code{R}, \code{F_0}, \code{P_0}, \code{F_smooth}, \code{P_smooth}). Only stored when \code{save.full.state = TRUE}.}
+\item{\code{ss_full}}{list of full state-space matrices and full-state smoothing results used internally (\code{A}, \code{C}, \code{Q}, \code{R}, \code{F_0}, \code{P_0}, \code{F_smooth}, \code{P_smooth}). Only stored when \code{save.full.state = TRUE}. With \code{em.method = "none"} and \code{quarterly.vars}, these are the matrices used to run the Kalman Filter and Smoother, not the final estimates.}
 \item{\code{e}}{\eqn{T \times n}{T x n} estimates of observation errors \eqn{\textbf{e}_t}{e(t)}. Only available if \code{idio.ar1 = TRUE}.}
 \item{\code{rho}}{\eqn{n \times 1}{n x 1} estimates of AR(1) coefficients (\eqn{\rho}{rho}) in observation errors: \eqn{e_t = \rho e_{t-1} + v_t}{e(t) = rho e(t-1) + v(t)}. Only available if \code{idio.ar1 = TRUE}.}
-\item{\code{loglik}}{vector of log-likelihoods - one for each EM iteration. The final value corresponds to the log-likelihood of the reported model.}
+\item{\code{loglik}}{vector of log-likelihoods - one for each EM iteration. The final value is computed before the last update of the parameters. At convergence, the difference to the log-likelihood of the reported model is negligible.}
 \item{\code{tol}}{The numeric convergence tolerance used.}
 \item{\code{converged}}{single logical valued indicating whether the EM algorithm converged (within \code{max.iter} iterations subject to \code{tol}).}
 \item{\code{anyNA}}{single logical valued indicating whether there were any (internal) missing values in the data (determined after removal of rows with too many missing values). If \code{FALSE}, \code{X_imp} is simply the original data in matrix form, and does not have the \code{"missing"} attribute attached.}
@@ -132,7 +132,7 @@ where
 \tabular{llll}{
 \eqn{n} \tab\tab number of series in \eqn{\textbf{x}_t}{x(t)} (\eqn{r} and \eqn{p} as the arguments to \code{DFM}).\cr\cr
 \eqn{\textbf{x}_t}{x(t)} \tab\tab \eqn{n \times 1}{n x 1} vector of observed series at time \eqn{t}{t}: \eqn{(x_{1t}, \dots, x_{nt})'}{(x1(t), \dots, xn(t))'}. Some observations can be missing.  \cr\cr
-\eqn{\textbf{F}_t}{F(t)} \tab\tab \eqn{rp \times 1}{rp x 1} vector of stacked factors at time \eqn{t}{t}: \eqn{(f_{1t}, \dots, f_{rt}, f_{1,t-1}, \dots, f_{r,t-1}, \dots, f_{1,t-p}, \dots, f_{r,t-p})'}{(f1(t), \dots, fr(t), f1(t-1), \dots, fr(t-1), \dots, f1(t-p), \dots, fr(t-p))'}.\cr\cr
+\eqn{\textbf{F}_t}{F(t)} \tab\tab \eqn{rp \times 1}{rp x 1} vector of stacked factors at time \eqn{t}{t}: \eqn{(f_{1t}, \dots, f_{rt}, f_{1,t-1}, \dots, f_{r,t-1}, \dots, f_{1,t-p+1}, \dots, f_{r,t-p+1})'}{(f1(t), \dots, fr(t), f1(t-1), \dots, fr(t-1), \dots, f1(t-p+1), \dots, fr(t-p+1))'}.\cr\cr
 \eqn{\textbf{C}}{C} \tab\tab \eqn{n \times rp}{n x rp} observation matrix. Only the first \eqn{n \times r}{n x r} terms are non-zero, by assumption 3 that \eqn{E[\textbf{x}_t|\textbf{F}_t] = E[\textbf{x}_t|\textbf{f}_t]}{E[X(t)|F(t)] = E[X(t)|f(t)]} (no relationship of observed series with lagged factors given contemporaneous factors).\cr\cr
 \eqn{\textbf{A}}{A} \tab\tab stacked \eqn{rp \times rp}{rp x rp} state transition matrix consisting of 3 parts: the top \eqn{r \times rp}{r x rp} part provides the dynamic relationships captured by \eqn{(\textbf{A}_1, \dots, \textbf{A}_p)}{(A1, \dots, Ap)} in the dynamic form, the terms \code{A[(r+1):rp, 1:(rp-r)]} constitute an \eqn{(rp-r) \times (rp-r)}{(rp-r) x (rp-r)} identity matrix mapping all lagged factors to their known values at times t. The remaining part \code{A[(rp-r+1):rp, (rp-r+1):rp]} is an \eqn{r \times r}{r x r} matrix of zeros. \cr\cr
 \eqn{\textbf{Q}}{Q} \tab\tab \eqn{rp \times rp}{rp x rp} state covariance matrix. The top \eqn{r \times r}{r x r} part gives the contemporaneous relationships, the rest are zeros by assumption 4.\cr\cr
@@ -141,6 +141,10 @@ where
 The filter is initialized with PCA estimates on the imputed dataset---see \code{\link{SKFS}} for a complete code example.
 
 When modeling observations errors as AR(1) processes (\code{idio.ar1 = TRUE}) and/or when quarterly variables are included (\code{quarterly.vars = c(...)}), the state-space form of the model is augmented in order to estimate the additional parameters and apply appropriate restrictions - see the \href{https://raw.githubusercontent.com/ropensci/dfms/main/vignettes/dynamic_factor_models_paper.pdf}{theoretical vignette} for details. But \code{DFM()} returns matrices for the classical form of the factor model, and thus these modifications do not affect the output format.
+
+Quarterly variables are modeled as a \eqn{(1, 2, 3, 2, 1)}{(1, 2, 3, 2, 1)} weighted sum of an unobserved monthly series and its 4 lags. Their entries in \code{C}, \code{rho}, \code{e} and, when estimated by EM, \code{R}, refer to this monthly series. Without AR(1) errors, the variance of the weighted error is 19 times larger; this is what \code{R} gives with \code{em.method = "none"}.
+
+The estimation of models with AR(1) errors departs from Banbura and Modugno (2014) in one respect: in their algorithm, the loadings practically remain at their starting values from PCA, because the errors are part of the state vector and explain the data almost perfectly given any loadings. \code{DFM()} instead updates the loadings by a regression with AR(1) errors on the unobserved series \eqn{\textbf{C}_0 \textbf{f}_t + \textbf{e}_t}{C0 f(t) + e(t)}. This is also a valid EM step for the same model, and reaches a higher likelihood.
 }
 \examples{
 library(magrittr)

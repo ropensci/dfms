@@ -97,10 +97,10 @@ summary.dfm <- function(object, method = switch(object$em.method, none = "2s", "
   p <- dim(A)[2L] / r
   C <- object$C
   idio_ar1 <- !is.null(object$rho)
-  res <- if(idio_ar1) object[["e"]] else  X - tcrossprod(Fa, C)
+  res <- X - predict_dfm_core(object, method, use.full.state = FALSE)
   anymissing <- object$anyNA
-  if(!idio_ar1 && anymissing) res[attr(X, "missing")] <- NA
-  rescov <- pwcov(res, use = if(!idio_ar1 && anymissing) "pairwise.complete.obs" else "everything", P = TRUE)
+  if(anymissing) res[attr(X, "missing")] <- NA
+  rescov <- pwcov(res, use = if(anymissing) "pairwise.complete.obs" else "everything", P = TRUE)
   ACF <- if(idio_ar1) object$rho else AC1(res, anymissing)
   R2 <- 1 - diag(rescov[,, 1L])
   summ <- list(info = c(n = dim(X)[2L], T = dim(X)[1L], r = r, p = p, nq = length(object$quarterly.vars),
@@ -272,8 +272,8 @@ plot.dfm <- function(x,
       if(allests) stop("Need to choose a specific method for residual plots")
       oldpar <- par(mar = c(11.5, 4.1, 4.1, 2.1))
       on.exit(par(oldpar))
-      # Use residuals method which handles MQ and idio.ar1 properly
-      res <- residuals.dfm(x, method = method[1L], standardized = TRUE, na.keep = TRUE)
+      # Factor-only residuals: with the full state, the errors of quarterly series and AR(1) errors are part of the fitted values
+      res <- residuals.dfm(x, method = method[1L], standardized = TRUE, na.keep = TRUE, use.full.state = FALSE)
       boxplot(res, main = if(is.null(dots$main)) "Residuals by input variable" else dots$main, las = 2, ...)
     },
     stop("Unknown plot type: ", type[1L])
@@ -362,9 +362,12 @@ as.data.frame.dfm <- function(x, ...,
   return(res)
 }
 
+# The full state-space (ss_full) and AR(1) residuals (e) belong to the final estimates
+is_final_method <- function(object, method) method == switch(object$em.method, none = "2s", "qml")
+
 predict_dfm_core <- function(object, method, use.full.state = TRUE) {
   method <- tolower(method)
-  if(isTRUE(use.full.state) && method != "pca" && length(object$ss_full)) {
+  if(isTRUE(use.full.state) && is_final_method(object, method) && length(object$ss_full)) {
     ss_full <- object$ss_full
     if(!is.null(ss_full) && !is.null(ss_full$C) && !is.null(ss_full$F_smooth)) {
       if(nrow(ss_full$F_smooth) == nrow(object$X_imp) && nrow(ss_full$C) == ncol(object$X_imp)) {
@@ -378,7 +381,7 @@ predict_dfm_core <- function(object, method, use.full.state = TRUE) {
                pca = object$F_pca, `2s` = object$F_2s, qml = object$F_qml,
                stop("Unkown method", method))
   if(is.null(object$quarterly.vars)) return(tcrossprod(Fa, object$C))
-  qind <- ckmatch(object$quarterly.vars, dimnames(object$C)[[1L]])
+  qind <- sort(ckmatch(object$quarterly.vars, dimnames(object$C)[[1L]])) # Order of columns in X
   res_m <- tcrossprod(Fa, object$C[-qind,, drop = FALSE])
   Fa_lags <- flag(Fa, 0:4, fill = 0, stubs = FALSE)
   Cq_lags <- object$C[qind, rep(1:ncol(Fa), each = 5), drop = FALSE] %r*% rep(c(1, 2, 3, 2, 1), ncol(Fa))
@@ -399,7 +402,7 @@ predict_dfm_core <- function(object, method, use.full.state = TRUE) {
 #' @param orig.format logical. \code{TRUE} returns residuals/fitted values in a data format similar to \code{X}.
 #' @param standardized logical. \code{FALSE} will put residuals/fitted values on the original data scale.
 #' @param na.keep logical. \code{TRUE} inserts missing values where \code{X} is missing (default \code{TRUE} as residuals/fitted values are only defined for observed data). \code{FALSE} returns the raw prediction, which can be used to interpolate data based on the DFM. For residuals, \code{FALSE} returns the difference between the prediction and the initial imputed version of \code{X} use for PCA to initialize the Kalman Filter.
-#' @param use.full.state logical. Use the full state-space (if available) for fitted values and residuals. This includes idiosyncratic state components when \code{idio.ar1 = TRUE}, so fitted values reflect the full observation equation and residuals measure what is left after both factor and idiosyncratic components. Set to \code{FALSE} to obtain factor-only fitted values and residuals. Falls back to the compact form if unavailable or if \code{method = "pca"}.
+#' @param use.full.state logical. Use the full state-space (if available) for fitted values and residuals. This includes idiosyncratic state components when \code{idio.ar1 = TRUE}, so fitted values reflect the full observation equation and residuals measure what is left after both factor and idiosyncratic components. Set to \code{FALSE} to obtain factor-only fitted values and residuals. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
 #' @param \dots not used.
 #'
 #' @return A matrix of DFM residuals or fitted values. If \code{orig.format = TRUE} the format may be different, e.g. a data frame.
@@ -429,14 +432,12 @@ residuals.dfm <- function(object,
                           na.keep = TRUE,
                           use.full.state = TRUE, ...) {
   X <- object$X_imp
-  if(!(standardized && length(object[["e"]]))) {
-    X_pred <- predict_dfm_core(object, method, use.full.state = use.full.state)
-    if(!standardized) {  # TODO: What if AR(1) resid available?
-      stats <- attr(X, "stats")
-      X_pred <- unscale(X_pred, stats)
-      res <- unscale(X, stats) - X_pred
-    } else res <- X - X_pred
-  } else res <- object[["e"]]
+  X_pred <- predict_dfm_core(object, method, use.full.state = use.full.state)
+  if(!standardized) {
+    stats <- attr(X, "stats")
+    X_pred <- unscale(X_pred, stats)
+    res <- unscale(X, stats) - X_pred
+  } else res <- X - X_pred
   if(na.keep && object$anyNA) res[attr(X, "missing")] <- NA
   if(orig.format) {
     if(length(object$rm.rows)) res <- pad(res, object$rm.rows, method = "vpos")
@@ -492,13 +493,25 @@ fitted.dfm <- function(object,
 #' innovations and gains are computed on a consistent scale. Set
 #' \code{standardized = FALSE} to report results on the original data scale.
 #'
+#' If \code{t.fcst} is \eqn{h} periods after the end of the sample \eqn{T}, the function decomposes
+#' the revision of a true forecast. The state is carried forward with the transition matrix as in
+#' \code{\link[=predict.dfm]{predict()}}, and since future shocks are independent of the data, \eqn{P_1} becomes \eqn{A^h P_1}, with
+#' \eqn{P_1} evaluated at \eqn{T}. The new forecast is thus equal to the one from \code{predict()} on the new vintage,
+#' except for monthly Two-Step models (\code{em.method = "none"}), where \code{predict()} uses factors smoothed with
+#' the initial parameters. The old forecast is not equal to the one from \code{predict()} on the old vintage, which also
+#' uses the parameters of the old vintage.
+#'
 #' @note This implementation is translated from the original MATLAB codes and is
-#' consistent with the BM2014 news decomposition formulas.
+#' consistent with the BM2014 news decomposition formulas. As in the original, only new releases are decomposed. If values that
+#' were already available in the old vintage have been revised, the impacts do not add up to the forecast revision, and a warning is issued.
+#'
+#' Both vintages need to start in the same period, but the new vintage may have additional periods at the end. These are treated as
+#' missing in the old vintage.
 #' If the model was estimated with \code{max.missing < 1} and
-#' \code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading or trailing rows with many missing values
-#' may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
-#' then \code{t.fcst} can become out of bounds. When \code{comparison} is provided
-#' as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (if present) and
+#' \code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading rows with many missing values and
+#' empty trailing rows may be removed by \code{DFM()}. \code{t.fcst} counts the remaining rows. If old and new vintages are both
+#' dfm objects, and they drop different leading rows, they are not aligned. When \code{comparison} is provided
+#' as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (except for rows at the end) and
 #' forces \code{max.missing = 1} for the re-estimation call to keep row alignment.
 #' To avoid issues, estimate both vintages with \code{max.missing = 1}.
 #' For mixed-frequency or idiosyncratic AR(1) models, \code{news()} relies on the full
@@ -506,7 +519,7 @@ fitted.dfm <- function(object,
 #'
 #' @param object a \code{dfm} object for the old vintage.
 #' @param comparison a \code{dfm} object or a new dataset for the updated vintage.
-#' @param t.fcst integer. Forecast target time index.
+#' @param t.fcst integer. Forecast target time index. Can be after the end of the sample, e.g. \code{nrow(object$X_imp) + 3} for a forecast 3 periods ahead. For quarterly targets this should be the last month of a quarter: in other months, the result refers to the 3 months ending in that month.
 #' @param target.vars Integer or character identifying target variables. Defaults to all variables.
 #' @param series optional character vector for naming variables.
 #' @param standardized logical. Return results on standardized scale?
@@ -575,6 +588,8 @@ fitted.dfm <- function(object,
 #' # See results
 #' print(res_mq)
 #' head(res_mq$news_df)
+#' # Forecast of GDP in the next quarter, 3 months after the end of the sample
+#' news(dfm, X, t.fcst = 359, target.vars = "gdp")
 #' }
 #'
 #' @export
@@ -594,7 +609,10 @@ news.dfm <- function(object,
   } else {
     cl <- object$call
     if(is.null(cl)) stop("dfm object has no call to re-estimate comparison")
-    if(length(object$rm.rows)) comparison <- comparison[-object$rm.rows, , drop = FALSE]
+    # Empty periods that DFM() removed at the end of the old vintage may have data in the new one
+    rm.rows <- object$rm.rows
+    rm.rows <- rm.rows[rm.rows < max(setdiff(seq_len(nrow(object$X_imp) + length(rm.rows)), rm.rows))]
+    if(length(rm.rows)) comparison <- comparison[-rm.rows, , drop = FALSE]
     cl$max.missing <- 1
     if(is.null(cl$X)) cl[[2L]] <- comparison else cl$X <- comparison
     dfm_new <- eval(cl, envir = parent.frame())
@@ -609,6 +627,8 @@ news.dfm <- function(object,
   if(is.null(stats_old)) stop("dfm object lacks stats to standardize data")
 
   X_old <- dfm_news_scale(unscale(X_old, stats_old), stats_new)
+  # Periods added by the new vintage are missing in the old one
+  if(nrow(X_new) > nrow(X_old)) X_old <- rbind(X_old, matrix(NA_real_, nrow(X_new) - nrow(X_old), ncol(X_old)))
 
   if(nrow(X_old) != nrow(X_new) || ncol(X_old) != ncol(X_new)) {
     stop("dfm objects have incompatible data dimensions")
@@ -619,7 +639,11 @@ news.dfm <- function(object,
 
   if(!is.numeric(t.fcst) || length(t.fcst) != 1L) stop("t.fcst must be a single integer index")
   t_fcst <- as.integer(t.fcst)
-  if(t_fcst < 1L || t_fcst > nrow(X_old)) stop("t.fcst is out of bounds")
+  if(is.na(t_fcst) || t_fcst < 1L) stop("t.fcst is out of bounds")
+  # After the end of the sample (T), the state is F(T+h) = A^h F(T) + shocks that are independent of the data.
+  # Thus all covariances are computed at T and carried forward with A^h.
+  h_fcst <- max(t_fcst - nrow(X_old), 0L)
+  t_state <- t_fcst - h_fcst
 
   vars_idx <- resolve_vars(target.vars, ncol(X_old), colnames(X_old))
 
@@ -646,19 +670,19 @@ news.dfm <- function(object,
   idio.ar1 <- !is.null(dfm_new$rho)
   state <- dfm_news_state(dfm_new, require_full = length(quarterly.vars) || idio.ar1)
 
+  if(any(abs(X_old - X_new) > 1e-8, na.rm = TRUE))
+    warning("Some values that were already available in the old vintage have been revised. news() only decomposes the effect of new releases: the impacts do not add up to the forecast revision, the rest is due to data revisions.")
+
   # Compute releases ONCE (shared across all targets)
   rel <- which(is.na(X_old) & !is.na(X_new), arr.ind = TRUE)
   n_news <- nrow(rel)
 
   # Pre-compute KFS results and shared matrices
+  Res_old <- dfm_news_kfs(X_old, state, h_fcst)
+  Res_new <- dfm_news_kfs(X_new, state, h_fcst)
   if(n_news > 0L) {
     t_miss <- rel[, 1L]
     v_miss <- rel[, 2L]
-    lag <- t_fcst - t_miss
-    k <- as.integer(max(c(abs(lag), max(lag) - min(lag))))
-
-    Res_old <- dfm_news_kfs(X_old, state, k)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
 
     # Pre-compute innovations
     innov <- numeric(n_news)
@@ -666,36 +690,37 @@ news.dfm <- function(object,
       innov[i] <- X_new[t_miss[i], v_miss[i]] - Res_old$X_sm[t_miss[i], v_miss[i]]
     }
 
-    # Pre-compute P1 (r x n_news)
-    P <- Res_old$P
-    state_dim <- Res_old$state_dim
-    C_use <- Res_old$C
-    R_use <- Res_old$R
-    P1 <- matrix(0, state_dim, n_news)
-    for(i in seq_len(n_news)) {
-      h <- abs(t_fcst - t_miss[i])
-      m <- max(t_miss[i], t_fcst)
-      idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-      Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-      if(t_miss[i] > t_fcst) Pp <- t(Pp)
-      P1[, i] <- Pp %*% t(C_use[v_miss[i], , drop = FALSE])
-    }
-
-    # Pre-compute P2 with symmetry optimization (upper triangle only)
+    # Pre-compute the covariances of the target state (P1) and of the releases (P2) with the releases.
+    # Going back in time from the last period needed, Cov(F(t), F(s)) = J(t) Cov(F(t+1), F(s)) for t < s, where J(t) is the smoother gain.
+    C_use <- state$C
+    C_rel <- t(C_use[v_miss, , drop = FALSE])
+    state_dim <- nrow(C_rel)
+    V_state <- matrix(0, state_dim, state_dim)  # Cov(F(t), F(t_state))
+    V_rel <- P1 <- matrix(0, state_dim, n_news) # Cov(F(t), C F(t_miss))
     P2 <- matrix(0, n_news, n_news)
-    for(i in seq_len(n_news)) {
-      for(j in i:n_news) {
-        h <- abs(lag[i] - lag[j])
-        m <- max(t_miss[i], t_miss[j])
-        idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-        Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-        if(t_miss[j] > t_miss[i]) Pp <- t(Pp)
-        WW <- if(v_miss[i] == v_miss[j] && t_miss[i] != t_miss[j]) 0 else R_use[v_miss[i], v_miss[j]]
-        P2[i, j] <- drop(C_use[v_miss[i], , drop = FALSE] %*% Pp %*% t(C_use[v_miss[j], , drop = FALSE])) + WW
+    t_last <- max(t_state, t_miss)
+    for(t in t_last:min(t_state, t_miss)) {
+      if(t < t_last) {
+        J <- tcrossprod(Res_old$P[, , t], state$A) %*% ainv(as.matrix(Res_old$P_pred[, , t + 1L]))
+        V_state <- J %*% V_state
+        V_rel <- J %*% V_rel
       }
+      i <- which(t_miss == t)
+      j <- which(t_miss >= t)
+      C_i <- C_rel[, i, drop = FALSE]
+      V_rel[, i] <- Res_old$P_smooth[, , t] %*% C_i
+      if(t == t_state) {
+        V_state[] <- Res_old$P_smooth[, , t]
+        P1 <- V_rel
+      } else if(t < t_state) P1[, i] <- crossprod(V_state, C_i)
+      P2[i, j] <- crossprod(C_i, V_rel[, j, drop = FALSE])
+      P2[j, i] <- t(P2[i, j])
     }
-    # Mirror to lower triangle (P2 is symmetric)
-    P2[lower.tri(P2)] <- t(P2)[lower.tri(P2)]
+    for(i in seq_len(h_fcst)) P1 <- state$A %*% P1
+
+    R_rel <- state$R[v_miss, v_miss]
+    R_rel[outer(v_miss, v_miss, "==") & outer(t_miss, t_miss, "!=")] <- 0
+    P2 <- P2 + R_rel
 
     if(qr(P2)$rank < n_news) stop("P2 is singular; cannot compute news weights")
 
@@ -708,18 +733,13 @@ news.dfm <- function(object,
       actual[v_miss[i]] <- X_new[t_miss[i], v_miss[i]]
       forecast[v_miss[i]] <- Res_old$X_sm[t_miss[i], v_miss[i]]
     }
-
-  } else {
-    # No new releases
-    Res_old <- dfm_news_kfs(X_old, state, 0L)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
   }
 
   # Inner function: now only computes target-specific outputs
   compute_news <- function(v_news) {
     # Case 1: Target is directly observed in new data
-    if(!is.na(X_new[t_fcst, v_news])) {
-      y_old <- Res_old$X_sm[t_fcst, v_news]
+    if(h_fcst == 0L && !is.na(X_new[t_fcst, v_news])) {
+      y_old <- if(is.na(X_old[t_fcst, v_news])) Res_old$X_sm[t_fcst, v_news] else X_old[t_fcst, v_news]
       y_new <- X_new[t_fcst, v_news]
       if(!standardized) {
         y_old <- y_old * Wx[v_news] + Mx[v_news]
@@ -930,8 +950,8 @@ as.data.frame.dfm_news_list <- function(x, ...) {
 #' @param h integer. The forecast horizon.
 #' @param method character. The factor estimates to use: one of \code{"qml"}, \code{"2s"} or \code{"pca"}.
 #' @param standardized logical. \code{FALSE} will return data forecasts on the original scale.
-#' @param use.full.state logical. Use the full state-space (if available) when computing residuals for optional residual forecasting. When \code{idio.ar1 = TRUE}, this yields residuals after both factor and idiosyncratic components; set to \code{FALSE} to use factor-only residuals. Falls back to the compact form if unavailable or if \code{method = "pca"}.
-#' @param resFUN an (optional) function to compute a univariate forecast of the residuals.
+#' @param use.full.state logical. Use the full state-space (if available) to compute forecasts. This includes the forecasts of AR(1) errors (\code{idio.ar1 = TRUE}) and, for quarterly series, the estimated errors of the last months. Set to \code{FALSE} to compute forecasts from the factors and, if available, \code{rho}. Falls back to the compact form if unavailable or if \code{method} is not the default, i.e. the final estimates.
+#' @param resFUN an (optional) function to compute a univariate forecast of the residuals. In models with AR(1) errors, these forecasts replace the AR(1) forecasts of the errors (which implies \code{use.full.state = FALSE}).
 #' The function needs to have a second argument providing the forecast horizon (\code{h}) and return a vector of forecasts. See Examples.
 #' @param resAC numeric. Threshold for residual autocorrelation to apply \code{resFUN}: only residual series where AC1 > resAC will be forecasted.
 #' @param \dots further arguments to \code{resFUN}.
@@ -993,7 +1013,9 @@ predict.dfm <- function(object,
               pca = object$F_pca, `2s` = object$F_2s, qml = object$F_qml,
               stop("Unkown method", method))
 
-  ss_full <- if(isTRUE(use.full.state) && method != "pca") object$ss_full else NULL
+  # resFUN replaces the AR(1) forecasts of the errors, which are part of the full state
+  if(!is.null(resFUN) && length(object$rho)) use.full.state <- FALSE
+  ss_full <- if(isTRUE(use.full.state) && is_final_method(object, method)) object$ss_full else NULL
   use_state_forecast <- !is.null(ss_full) &&
     !is.null(ss_full$A) && !is.null(ss_full$C) && !is.null(ss_full$F_smooth)
 
@@ -1063,11 +1085,9 @@ predict.dfm <- function(object,
     for (i in fcr) X_fc[, i] <- X_fc[, i] + as.numeric(resFUN(rsid[, i], h, ...))
   } else if(!is.null(res <- object[["e"]]) && !use_state_forecast) {
     rho <- object$rho
-    last_res <- res[nrow(res), ]
-    for (i in seq_len(h)) {
-      last_res <- last_res * rho
-      X_fc[i, ] <- X_fc[i, ] + last_res
-    }
+    res <- rbind(ftail(res, 4L), t(res[nrow(res), ] * outer(rho, seq_len(h), `^`))) # 4 lags needed for quarterly series
+    if(length(object$quarterly.vars)) res[, qind] <- filter(res[, qind], c(1, 2, 3, 2, 1), sides = 1L)
+    X_fc <- X_fc + res[-(1:4), , drop = FALSE]
   }
 
   if(!standardized) { # Unstandardize factors with the average mean and SD??
@@ -1283,8 +1303,8 @@ as.data.frame.dfm_forecast <- function(x, ...,
 #' @details Following Bai and Ng (2002) and De Valk et al. (2019), let \eqn{NSSR(r)}{NSSR(r)} be the normalized sum of squared residuals \eqn{SSR(r) / (n \times T)}{SSR(r) / (n x T)} when r factors are estimated using principal components.
 #' Then the information criteria can be written as follows:
 #'
-#' \deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln((n * T)/(n + T))}
-#' \deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right) + \ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) + ln(min(n, T))}
+#' \deqn{IC_{r1} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln\left(\frac{nT}{n + T}\right)}{ICr1 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln((n * T)/(n + T))}
+#' \deqn{IC_{r2} = \ln(NSSR(r)) + r\left(\frac{n + T}{nT}\right)\ln(\min(n, T))}{ICr2 = ln(NSSR(r)) + r * (n + T)/(n * T) * ln(min(n, T))}
 #' \deqn{IC_{r3} = \ln(NSSR(r)) + r\left(\frac{\ln(\min(n, T))}{\min(n, T)}\right)}{ICr3 = ln(NSSR(r)) + r * ln(min(n, T))/min(n, T)}
 #'
 #' The optimal number of factors r* corresponds to the minimum IC. The three criteria are are asymptotically equivalent, but may give significantly
@@ -1292,7 +1312,9 @@ as.data.frame.dfm_forecast <- function(x, ...,
 #'
 #' In the Screeplot a horizontal dashed line is shown signifying an eigenvalue of 1, or a share of variance corresponding to 1 divided by the number of eigenvalues.
 #'
-#' @note To determine the number of lags (\code{p}) in the factor transition equation, use the function \code{vars::VARselect} with r* principle components (also returned by \code{ICr}).
+#' @note With mixed-frequency data, use only the monthly series: the interpolation of quarterly series creates additional common variation, so that too many factors are suggested.
+#'
+#' To determine the number of lags (\code{p}) in the factor transition equation, use the function \code{vars::VARselect} with r* principle components (also returned by \code{ICr}).
 #'
 #' @seealso \link{dfms-package}
 #'

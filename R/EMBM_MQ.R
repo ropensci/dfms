@@ -12,7 +12,7 @@
 # i_idio: a vector of indicators specifying which variables are idiosyncratic noise variables.'
 
 # Z_0 = F_0; V_0 = P_0
-EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_ind, r, p, R_mat, n, nq, sr, TT, rQi, rRi) {
+EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_ind, r, p, n, nq, sr, TT, rQi, rRi) {
 
   # Define dimensions of the input arguments
   rC = 5L # ncol(Rcon)
@@ -56,7 +56,7 @@ EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_in
   A_new[sr, srp] = EZZ_FB[sr, srp, drop = FALSE] %*% ainv(EZZ_BB[srp, srp, drop = FALSE])
   if(rQi) {
     Qsr = (EZZ[sr, sr] - tcrossprod(A_new[sr, srp, drop = FALSE], EZZ_FB[sr, srp, drop = FALSE])) / TT
-    Q_new[sr, sr] = if(rQi == 2L) Qsr else diag(diag(Qsr))
+    Q_new[sr, sr] = if(rQi == 2L) Qsr else diag(diag(Qsr), r)
   } else Q_new[sr, sr] = diag(r)
   Q_new[rpC1nq, rpC1nq] = diag(diag(crossprod(Zsmooth[, rpC1nq, drop = FALSE]) + sum3(Vsmooth[rpC1nq, rpC1nq,, drop = FALSE])) / TT, nrow = nq)
 
@@ -83,21 +83,42 @@ EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_in
   C_new[1:nm, sr] = solve.default(dnkron, unattrib(nom)) # ainv() -> slower...
 
   # Now updating the quarterly observation matrix C
-  for (i in (nm+1):n) {
-      denom = numeric(rC^2)
-      nom = numeric(rC)
-
-      for (t in 1:TT) {
-          if(NW[t, i]) denom %+=% (crossprod(Zsmooth[t, 1:rC, drop = FALSE]) + Vsmooth[1:rC, 1:rC , t])
-          nom %+=% (XW0[t, i] * Zsmooth[t, 1:rC])
-      }
-      dim(denom) = c(rC, rC)
-      denom_inv = ainv(denom)
-      C_i = denom_inv %*% nom # Is this a scalar? -> yes, otherwise the replacement with C_new doesn't make sense
-      tmp = tcrossprod(denom_inv, R_mat)
-      C_i_constr = C_i - tmp %*% ainv(R_mat %*% tmp) %*% R_mat %*% C_i
-      C_new[i, 1:rC] = C_i_constr
+  # The complete data for quarterly series is the latent monthly series y_t = C_q f_t + e_t, both parts of which are in the
+  # state. The aggregation x = w'y (R = 0) has no parameters, so C_q is updated by regressing y_t on f_t, or equivalently
+  # C_q_new = C_q + D, with D from a regression of e_t on f_t. The restrictions on the lagged loadings hold by construction.
+  # The first quarterly values also depend on months before the sample. These are in the initial state, where e has its own
+  # mean (free, hence covariances below) and variance, so they enter the regression with weight 1 / V_0 instead of 1 / Q.
+  srnq = (nm+1L):n
+  F_0_new = drop(Zsmooth0)
+  V_0_dg = diag(Vsmooth0)
+  EFF = EZZ[sr, sr, drop = FALSE]
+  EeF = crossprod(Zsmooth[, rpC1nq, drop = FALSE], Zsmooth[, sr, drop = FALSE]) +
+    matrix(sum3(Vsmooth[rpC1nq, sr,, drop = FALSE]), nq)
+  Qe = diag(Q_new)[rpC1nq]
+  D = matrix(0, nq, r)
+  for (i in 1:nq) {
+    ie = rpC + i
+    denom = EFF / Q[ie, ie]
+    nom = EeF[i, ] / Q[ie, ie]
+    for (j in 0:4) { # Pre-sample months 0, -1, ..., -4
+      je = ie + j * nq
+      jf = sr + j * r
+      denom = denom + Vsmooth0[jf, jf] / V_0[je, je]
+      nom = nom + Vsmooth0[jf, je] / V_0[je, je]
+    }
+    d = drop(ainv(denom) %*% nom)
+    D[i, ] = d
+    # Error moments at the new loadings
+    Qe[i] = Qe[i] + (sum(d * (EFF %*% d)) - 2 * sum(d * EeF[i, ])) / TT
+    for (j in 0:4) {
+      je = ie + j * nq
+      jf = sr + j * r
+      F_0_new[je] = F_0_new[je] - sum(d * Zsmooth0[jf])
+      V_0_dg[je] = V_0_dg[je] + sum(d * (Vsmooth0[jf, jf] %*% d)) - 2 * sum(d * Vsmooth0[jf, je])
+    }
   }
+  C_new[srnq, 1:rC] = kronecker(t(c(1, 2, 3, 2, 1)), C[srnq, sr, drop = FALSE] + D)
+  Q_new[rpC1nq, rpC1nq] = diag(pmax(Qe, 1e-10), nrow = nq)
 
   if(rRi) {
     R_new = matrix(0, n, n)
@@ -131,13 +152,13 @@ EMstepBMMQ = function(X, A, C, Q, R, Z_0, V_0, XW0, NW, dgind, dnkron, dnkron_in
   # Set initial conditions
   V_0_new = V_0
   V_0_new[srpC, srpC] = Vsmooth0[srpC, srpC]
-  diag(V_0_new)[-srpC] = diag(Vsmooth0)[-srpC]
+  diag(V_0_new)[-srpC] = pmax(V_0_dg[-srpC], 1e-12)
 
   return(list(A = A_new,
               C = C_new,
               Q = Q_new,
               R = R_new,
-              F_0 = drop(Zsmooth0),
+              F_0 = F_0_new,
               P_0 = V_0_new,
               loglik = kfs_res$loglik))
 
