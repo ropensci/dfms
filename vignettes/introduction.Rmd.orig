@@ -237,10 +237,10 @@ tail(X_old, 3) # See current ragged edge
 # Set some observed values to NA
 set.seed(1)
 X_old[nrow(X_old), sample(obscurr, 10)] <- NA
-# Also check series missing the previous observation and set some to NA
+# Also set some of the latest values of series last observed in the previous period to NA
 (obsprev <- colnames(X_old)[is.finite(tail(X_old, 2)[1, ])] |> setdiff(obscurr))
 set.seed(1)
-X_old[nrow(X_old), sample(obsprev, 4)] <- NA
+X_old[nrow(X_old) - 1, sample(obsprev, 4)] <- NA
 
 # Estimating same DFM on old vintage
 model_mq_ar1_old <- model_mq_ar1$call
@@ -264,6 +264,17 @@ as.data.frame(news_qvars) |> na.omit() |> head()
 ```
 
 Apart from the overall forecast revision, the `news()` function measures, for each series, the impact on the revision, which is a function of the news (innovation) multiplied by the gain (weight). The formula `impact` $=$ `news` $\times$ `gain` always holds, and `news` $=$ `actual` $-$ `forecast` holds if there is only one change to the series between vintages.
+
+The target period can also be after the end of the sample, in which case `news()` decomposes the revision of a true forecast. The sample ends in September 2009, so 3 periods ahead is December 2009. For quarterly variables, the target should be the last month of a quarter.
+
+```{r news_fcst}
+# News for the forecasts of all quarterly variables in the next quarter
+news_fcst <- news(model_mq_ar1_old, model_mq_ar1, t.fcst = nrow(X_old) + 3, target.vars = Q_vars_med)
+print(news_fcst)
+# The new forecast is the same as from predict()
+predict(model_mq_ar1, h = 3, standardized = FALSE)$X_fcst[3, "gdp"]
+news_fcst$gdp$y_new
+```
 
 ## Additional Functions
 

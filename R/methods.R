@@ -493,15 +493,25 @@ fitted.dfm <- function(object,
 #' innovations and gains are computed on a consistent scale. Set
 #' \code{standardized = FALSE} to report results on the original data scale.
 #'
+#' If \code{t.fcst} is \eqn{h} periods after the end of the sample \eqn{T}, the function decomposes
+#' the revision of a true forecast. The state is carried forward with the transition matrix as in
+#' \code{\link[=predict.dfm]{predict()}}, and since future shocks are independent of the data, \eqn{P_1} becomes \eqn{A^h P_1}, with
+#' \eqn{P_1} evaluated at \eqn{T}. The new forecast is thus equal to the one from \code{predict()} on the new vintage,
+#' except for monthly Two-Step models (\code{em.method = "none"}), where \code{predict()} uses factors smoothed with
+#' the initial parameters. The old forecast is not equal to the one from \code{predict()} on the old vintage, which also
+#' uses the parameters of the old vintage.
+#'
 #' @note This implementation is translated from the original MATLAB codes and is
 #' consistent with the BM2014 news decomposition formulas. As in the original, only new releases are decomposed. If values that
 #' were already available in the old vintage have been revised, the impacts do not add up to the forecast revision, and a warning is issued.
 #'
+#' Both vintages need to start in the same period, but the new vintage may have additional periods at the end. These are treated as
+#' missing in the old vintage.
 #' If the model was estimated with \code{max.missing < 1} and
 #' \code{na.rm.method = "LE"} in \code{\link{tsnarmimp}} (called by \code{DFM()}), leading rows with many missing values and
-#' empty trailing rows may be removed by \code{DFM()}. If old and new vintages are both dfm objects, and they drop different rows,
-#' then \code{t.fcst} can become out of bounds. When \code{comparison} is provided
-#' as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (if present) and
+#' empty trailing rows may be removed by \code{DFM()}. \code{t.fcst} counts the remaining rows. If old and new vintages are both
+#' dfm objects, and they drop different leading rows, they are not aligned. When \code{comparison} is provided
+#' as raw data, \code{news()} drops \code{object$rm.rows} from the new dataset (except for rows at the end) and
 #' forces \code{max.missing = 1} for the re-estimation call to keep row alignment.
 #' To avoid issues, estimate both vintages with \code{max.missing = 1}.
 #' For mixed-frequency or idiosyncratic AR(1) models, \code{news()} relies on the full
@@ -509,7 +519,7 @@ fitted.dfm <- function(object,
 #'
 #' @param object a \code{dfm} object for the old vintage.
 #' @param comparison a \code{dfm} object or a new dataset for the updated vintage.
-#' @param t.fcst integer. Forecast target time index.
+#' @param t.fcst integer. Forecast target time index. Can be after the end of the sample, e.g. \code{nrow(object$X_imp) + 3} for a forecast 3 periods ahead. For quarterly targets this should be the last month of a quarter: in other months, the result refers to the 3 months ending in that month.
 #' @param target.vars Integer or character identifying target variables. Defaults to all variables.
 #' @param series optional character vector for naming variables.
 #' @param standardized logical. Return results on standardized scale?
@@ -578,6 +588,8 @@ fitted.dfm <- function(object,
 #' # See results
 #' print(res_mq)
 #' head(res_mq$news_df)
+#' # Forecast of GDP in the next quarter, 3 months after the end of the sample
+#' news(dfm, X, t.fcst = 359, target.vars = "gdp")
 #' }
 #'
 #' @export
@@ -597,7 +609,10 @@ news.dfm <- function(object,
   } else {
     cl <- object$call
     if(is.null(cl)) stop("dfm object has no call to re-estimate comparison")
-    if(length(object$rm.rows)) comparison <- comparison[-object$rm.rows, , drop = FALSE]
+    # Empty periods that DFM() removed at the end of the old vintage may have data in the new one
+    rm.rows <- object$rm.rows
+    rm.rows <- rm.rows[rm.rows < max(setdiff(seq_len(nrow(object$X_imp) + length(rm.rows)), rm.rows))]
+    if(length(rm.rows)) comparison <- comparison[-rm.rows, , drop = FALSE]
     cl$max.missing <- 1
     if(is.null(cl$X)) cl[[2L]] <- comparison else cl$X <- comparison
     dfm_new <- eval(cl, envir = parent.frame())
@@ -612,6 +627,8 @@ news.dfm <- function(object,
   if(is.null(stats_old)) stop("dfm object lacks stats to standardize data")
 
   X_old <- dfm_news_scale(unscale(X_old, stats_old), stats_new)
+  # Periods added by the new vintage are missing in the old one
+  if(nrow(X_new) > nrow(X_old)) X_old <- rbind(X_old, matrix(NA_real_, nrow(X_new) - nrow(X_old), ncol(X_old)))
 
   if(nrow(X_old) != nrow(X_new) || ncol(X_old) != ncol(X_new)) {
     stop("dfm objects have incompatible data dimensions")
@@ -622,7 +639,11 @@ news.dfm <- function(object,
 
   if(!is.numeric(t.fcst) || length(t.fcst) != 1L) stop("t.fcst must be a single integer index")
   t_fcst <- as.integer(t.fcst)
-  if(t_fcst < 1L || t_fcst > nrow(X_old)) stop("t.fcst is out of bounds")
+  if(is.na(t_fcst) || t_fcst < 1L) stop("t.fcst is out of bounds")
+  # After the end of the sample (T), the state is F(T+h) = A^h F(T) + shocks that are independent of the data.
+  # Thus all covariances are computed at T and carried forward with A^h.
+  h_fcst <- max(t_fcst - nrow(X_old), 0L)
+  t_state <- t_fcst - h_fcst
 
   vars_idx <- resolve_vars(target.vars, ncol(X_old), colnames(X_old))
 
@@ -657,14 +678,11 @@ news.dfm <- function(object,
   n_news <- nrow(rel)
 
   # Pre-compute KFS results and shared matrices
+  Res_old <- dfm_news_kfs(X_old, state, h_fcst)
+  Res_new <- dfm_news_kfs(X_new, state, h_fcst)
   if(n_news > 0L) {
     t_miss <- rel[, 1L]
     v_miss <- rel[, 2L]
-    lag <- t_fcst - t_miss
-    k <- as.integer(max(c(abs(lag), max(lag) - min(lag))))
-
-    Res_old <- dfm_news_kfs(X_old, state, k)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
 
     # Pre-compute innovations
     innov <- numeric(n_news)
@@ -672,36 +690,37 @@ news.dfm <- function(object,
       innov[i] <- X_new[t_miss[i], v_miss[i]] - Res_old$X_sm[t_miss[i], v_miss[i]]
     }
 
-    # Pre-compute P1 (r x n_news)
-    P <- Res_old$P
-    state_dim <- Res_old$state_dim
-    C_use <- Res_old$C
-    R_use <- Res_old$R
-    P1 <- matrix(0, state_dim, n_news)
-    for(i in seq_len(n_news)) {
-      h <- abs(t_fcst - t_miss[i])
-      m <- max(t_miss[i], t_fcst)
-      idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-      Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-      if(t_miss[i] > t_fcst) Pp <- t(Pp)
-      P1[, i] <- Pp %*% t(C_use[v_miss[i], , drop = FALSE])
-    }
-
-    # Pre-compute P2 with symmetry optimization (upper triangle only)
+    # Pre-compute the covariances of the target state (P1) and of the releases (P2) with the releases.
+    # Going back in time from the last period needed, Cov(F(t), F(s)) = J(t) Cov(F(t+1), F(s)) for t < s, where J(t) is the smoother gain.
+    C_use <- state$C
+    C_rel <- t(C_use[v_miss, , drop = FALSE])
+    state_dim <- nrow(C_rel)
+    V_state <- matrix(0, state_dim, state_dim)  # Cov(F(t), F(t_state))
+    V_rel <- P1 <- matrix(0, state_dim, n_news) # Cov(F(t), C F(t_miss))
     P2 <- matrix(0, n_news, n_news)
-    for(i in seq_len(n_news)) {
-      for(j in i:n_news) {
-        h <- abs(lag[i] - lag[j])
-        m <- max(t_miss[i], t_miss[j])
-        idx <- (h * state_dim + 1L):(h * state_dim + state_dim)
-        Pp <- matrix(P[1:state_dim, idx, m], state_dim, state_dim)
-        if(t_miss[j] > t_miss[i]) Pp <- t(Pp)
-        WW <- if(v_miss[i] == v_miss[j] && t_miss[i] != t_miss[j]) 0 else R_use[v_miss[i], v_miss[j]]
-        P2[i, j] <- drop(C_use[v_miss[i], , drop = FALSE] %*% Pp %*% t(C_use[v_miss[j], , drop = FALSE])) + WW
+    t_last <- max(t_state, t_miss)
+    for(t in t_last:min(t_state, t_miss)) {
+      if(t < t_last) {
+        J <- tcrossprod(Res_old$P[, , t], state$A) %*% ainv(as.matrix(Res_old$P_pred[, , t + 1L]))
+        V_state <- J %*% V_state
+        V_rel <- J %*% V_rel
       }
+      i <- which(t_miss == t)
+      j <- which(t_miss >= t)
+      C_i <- C_rel[, i, drop = FALSE]
+      V_rel[, i] <- Res_old$P_smooth[, , t] %*% C_i
+      if(t == t_state) {
+        V_state[] <- Res_old$P_smooth[, , t]
+        P1 <- V_rel
+      } else if(t < t_state) P1[, i] <- crossprod(V_state, C_i)
+      P2[i, j] <- crossprod(C_i, V_rel[, j, drop = FALSE])
+      P2[j, i] <- t(P2[i, j])
     }
-    # Mirror to lower triangle (P2 is symmetric)
-    P2[lower.tri(P2)] <- t(P2)[lower.tri(P2)]
+    for(i in seq_len(h_fcst)) P1 <- state$A %*% P1
+
+    R_rel <- state$R[v_miss, v_miss]
+    R_rel[outer(v_miss, v_miss, "==") & outer(t_miss, t_miss, "!=")] <- 0
+    P2 <- P2 + R_rel
 
     if(qr(P2)$rank < n_news) stop("P2 is singular; cannot compute news weights")
 
@@ -714,17 +733,12 @@ news.dfm <- function(object,
       actual[v_miss[i]] <- X_new[t_miss[i], v_miss[i]]
       forecast[v_miss[i]] <- Res_old$X_sm[t_miss[i], v_miss[i]]
     }
-
-  } else {
-    # No new releases
-    Res_old <- dfm_news_kfs(X_old, state, 0L)
-    Res_new <- dfm_news_kfs(X_new, state, 0L)
   }
 
   # Inner function: now only computes target-specific outputs
   compute_news <- function(v_news) {
     # Case 1: Target is directly observed in new data
-    if(!is.na(X_new[t_fcst, v_news])) {
+    if(h_fcst == 0L && !is.na(X_new[t_fcst, v_news])) {
       y_old <- if(is.na(X_old[t_fcst, v_news])) Res_old$X_sm[t_fcst, v_news] else X_old[t_fcst, v_news]
       y_new <- X_new[t_fcst, v_news]
       if(!standardized) {

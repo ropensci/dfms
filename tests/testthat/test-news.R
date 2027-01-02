@@ -319,7 +319,10 @@ test_that("news handles errors properly", {
 
   dfm_old <- DFM(X_old, r = 1, p = 1, em.method = "none")
 
-  expect_error(news(dfm_old, X_new, t.fcst = 25), "t.fcst is out of bounds")
+  expect_error(news(dfm_old, X_new, t.fcst = 0), "t.fcst is out of bounds")
+  expect_error(news(dfm_old, X_new, t.fcst = NA_integer_), "t.fcst is out of bounds")
+  expect_error(news(dfm_old, X_new, t.fcst = 21:22), "single integer")
+  expect_error(news(dfm_old, X_new, t.fcst = "21"), "single integer")
   expect_error(news(dfm_old, X_new, t.fcst = 10, target.vars = "nonexistent"))
 })
 
@@ -402,4 +405,117 @@ test_that("news warns about data revisions and uses published values of the targ
   res <- suppressWarnings(news(fit(old), fit(new), t.fcst = 58, target.vars = "v2"))
   expect_equal(unname(c(res$y_old, res$y_new)), unname(X[58, c("v2", "v2")]))
   expect_equal(sum(abs(res$news_df$impact)), 0)
+})
+
+# Simulated data with 5 monthly and 2 quarterly series. In the old vintage, some of the latest values are missing.
+sim_vintages <- function(TT = 90L, mq = FALSE) {
+  set.seed(11)
+  f <- as.numeric(arima.sim(list(ar = 0.8), TT + 4L))
+  X <- f[-(1:4)] %o% c(1, 0.8, 0.6, -0.7, 0.9)
+  if(mq) X <- cbind(X, as.numeric(filter(f, c(1, 2, 3, 2, 1) / 3, sides = 1L))[-(1:4)] %o% c(1, 0.7))
+  X <- X + rnorm(length(X), sd = 0.5)
+  dimnames(X) <- list(NULL, c(paste0("m", 1:5), if(mq) c("q1", "q2")))
+  if(mq) X[seq_len(TT) %% 3L != 0L, c("q1", "q2")] <- NA
+  X[TT, 5L] <- NA
+  old <- X
+  old[TT, 1:3] <- NA
+  old[TT - 1L, 2L] <- NA
+  if(mq) old[TT, "q1"] <- NA
+  list(old = old, new = X)
+}
+
+# Adds empty periods to the data of a model, so that news() treats them as part of the sample
+pad_dfm <- function(object, h) {
+  X <- object$X_imp
+  NAs <- matrix(NA_real_, h, ncol(X))
+  object$X_imp <- structure(rbind(unclass(qM(X)), NAs), stats = attr(X, "stats"), missing = rbind(attr(X, "missing"), is.na(NAs)))
+  object
+}
+
+test_that("news works for forecasts after the end of the sample", {
+  for(mq in c(FALSE, TRUE)) {
+    v <- sim_vintages(mq = mq)
+    TT <- nrow(v$new)
+    for(ar1 in c(FALSE, TRUE)) for(full in if(mq || ar1) TRUE else c(TRUE, FALSE)) {
+      fit <- function(X) suppressMessages(DFM(X, r = 1, p = 2, idio.ar1 = ar1, quarterly.vars = if(mq) c("q1", "q2"),
+                                              max.iter = 200, save.full.state = full))
+      old <- fit(v$old)
+      new <- fit(v$new)
+      for(h in c(1L, 4L)) for(std in c(TRUE, FALSE)) {
+        res <- news(old, new, t.fcst = TT + h, standardized = std)
+        y_old <- sapply(unclass(res), function(x) unname(x$y_old))
+        y_new <- sapply(unclass(res), function(x) unname(x$y_new))
+        impact <- sapply(unclass(res), function(x) x$news_df$impact)
+        # Impacts add up to the revision, which is not zero
+        expect_equal(colSums(impact), y_new - y_old, tolerance = 1e-6)
+        expect_true(all(abs(y_new - y_old) > 1e-5))
+        # New forecast is the same as from predict()
+        expect_equal(y_new, predict(new, h = h, standardized = std)$X_fcst[h, ], tolerance = 1e-6)
+        # Same results as with empty periods at the end of the sample
+        ref <- news(pad_dfm(old, h), pad_dfm(new, h), t.fcst = TT + h, standardized = std)
+        expect_equal(as.data.frame(res), as.data.frame(ref), tolerance = 1e-6)
+        expect_equal(y_old, sapply(unclass(ref), function(x) unname(x$y_old)))
+      }
+      # No new releases: no revision
+      res <- news(new, new, t.fcst = TT + 2L, target.vars = "m1")
+      expect_equal(res$y_old, res$y_new)
+      expect_equal(sum(abs(res$news_df$impact)), 0)
+    }
+  }
+})
+
+test_that("news works if the new vintage has additional periods", {
+  v <- sim_vintages()
+  TT <- nrow(v$new)
+  v$new[1:2, 1:4] <- NA # Leading rows: removed by DFM() if max.missing = 0.7
+  old <- v$old
+  old[1:2, 1:4] <- NA
+  old[TT, ] <- NA
+  fit <- function(X, max.missing) suppressMessages(DFM(X, r = 1, max.missing = max.missing))
+  val <- function(...) as.data.frame(suppressMessages(news(...)))
+  ref_old <- fit(old, 1) # Keeps the empty last period
+  new <- fit(v$new, 1)
+  for(tt in c(TT, TT + 2L)) {
+    ref <- val(ref_old, new, t.fcst = tt)
+    expect_true(all(c("m1", "m2", "m3", "m4") %in% ref$series[ref$news != 0]))
+    expect_equal(val(fit(old[-TT, ], 1), new, t.fcst = tt), ref)
+    expect_equal(val(fit(old[-TT, ], 1), v$new, t.fcst = tt), ref)
+  }
+  # DFM() removes the first two and the empty last period
+  old_rm <- fit(old, 0.7)
+  expect_equal(old_rm$rm.rows, c(1L, 2L, TT))
+  new_rm <- fit(v$new, 0.7)
+  ref_old <- fit(old[-(1:2), ], 1)
+  expect_equal(val(old_rm, new_rm, t.fcst = TT - 2L), val(ref_old, new_rm, t.fcst = TT - 2L))
+  # With a dataset, the leading rows are removed before the data is scaled
+  expect_equal(val(old_rm, v$new, t.fcst = TT - 2L), val(ref_old, fit(v$new[-(1:2), ], 1), t.fcst = TT - 2L))
+  # Vintages that are not aligned give a warning
+  expect_warning(val(old_rm, new), "revised")
+})
+
+test_that("news gains are exact if releases are far from the target and from each other", {
+  for(mq in c(FALSE, TRUE)) {
+    v <- sim_vintages(mq = mq)
+    TT <- nrow(v$new)
+    v$new[c(19L, 35L), "m5"] <- v$old[c(19L, 35L), "m5"] <- NA # Targets before and within the gap
+    v$old[21:50, "m4"] <- NA # Gap that is filled in the new vintage
+    for(ar1 in c(FALSE, TRUE)) {
+      fit <- function(X) suppressMessages(DFM(X, r = 1, p = 1, idio.ar1 = ar1, quarterly.vars = if(mq) c("q1", "q2")))
+      old <- fit(v$old)
+      new <- fit(v$new)
+      for(tt in c(19L, 35L, TT, TT + 3L)) {
+        res <- news(old, new, t.fcst = tt, target.vars = "m5", standardized = TRUE)
+        revision <- unname(res$y_new - res$y_old)
+        expect_true(abs(revision) > 1e-5)
+        expect_equal(sum(res$news_df$impact), revision, tolerance = 1e-8)
+        # The gain is the change in the new forecast if the release changes by 1
+        for(s in c("m1", "m3", if(mq) "q1")) {
+          new_s <- new
+          new_s$X_imp[TT, s] <- new_s$X_imp[TT, s] + 1
+          y_new_s <- news(old, new_s, t.fcst = tt, target.vars = "m5", standardized = TRUE)$y_new
+          expect_equal(res$news_df$gain[res$news_df$series == s], unname(y_new_s - res$y_new), tolerance = 1e-6)
+        }
+      }
+    }
+  }
 })
